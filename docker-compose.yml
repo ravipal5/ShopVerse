@@ -1,0 +1,22 @@
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: shopverse-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shopverse
+      POSTGRES_USER: shopverse_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your .env file}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - shopverse_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopverse_user -d shopverse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  shopverse_data:
