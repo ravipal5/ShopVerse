@@ -8,6 +8,7 @@ import PremiumCartActions from "../components/PremiumCartActions";
 import WishlistButton from "../components/WishlistButton";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import { formatOrderPrice } from "../services/orderService";
 import { getProductById, getProductDetailData, isSingleUnitProduct, maxProductQuantity, productStockLabel, recordProductInteraction,
   type Product } from "../services/productService";
 
@@ -20,7 +21,7 @@ function ProductDetailContent({ id }: { id: number }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { cart, addToCart, updateQuantity } = useCart();
+  const { cart, addToCart, updateQuantity, removeFromCart } = useCart();
   const [product, setProduct] = useState<Product>();
   const [related, setRelated] = useState<Product[]>([]);
   const [error, setError] = useState("");
@@ -62,7 +63,7 @@ function ProductDetailContent({ id }: { id: number }) {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-7xl px-3 pb-24 pt-4 sm:px-6 sm:pt-8">
+    <main className="mx-auto min-h-screen max-w-7xl px-3 pb-24 pt-4 sm:px-6 sm:pt-7">
       <Link to={returnTo} state={state?.previousReturnTo ? { returnTo: state.previousReturnTo } : undefined}
         className="mb-5 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-blue-900 hover:bg-slate-100">
         <Icon name="previous" /> Back to product selection
@@ -73,58 +74,83 @@ function ProductDetailContent({ id }: { id: number }) {
           : <p role="status">Loading product…</p>
       ) : (
         <>
-          <div className="grid gap-6 md:grid-cols-2 lg:gap-10">
-            <ProductGallery name={product.name} images={images} />
-            <section className="min-w-0 space-y-4">
-              <p className="text-sm font-medium text-slate-600">{product.category}</p>
-              <div className="flex items-start justify-between gap-3">
-                <h1 className="min-w-0 break-words text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">{product.name}</h1>
+          <ProductGallery name={product.name} images={images}>
+            <section aria-labelledby="product-title" className="min-w-0 self-start rounded-2xl border border-[#deded5] bg-white p-5 sm:p-7 lg:p-8">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 space-y-2">
+                  <p className="text-sm font-semibold text-[#306253]">{product.category}</p>
+                  <h1 id="product-title" className="break-words text-3xl font-semibold leading-tight tracking-tight text-[#12342b] sm:text-4xl lg:text-5xl">
+                    {product.name}
+                  </h1>
+                </div>
                 <WishlistButton product={product} />
               </div>
-              {product.rating != null && <p className="text-sm text-amber-800">Catalog rating: ★ {product.rating} / 5</p>}
-              <p className="flex flex-wrap items-baseline gap-3">
-                <span className="text-2xl font-bold text-blue-950">₹{product.price.toLocaleString("en-IN")}</span>
-                {product.originalPrice != null && product.originalPrice > product.price &&
-                  <span className="text-sm text-slate-500 line-through">₹{product.originalPrice.toLocaleString("en-IN")}</span>}
-              </p>
-              <p role="status" className={product.availableQuantity < 5 ? "font-semibold text-amber-900" : "text-emerald-800"}>
-                {productStockLabel(product.availableQuantity) || "In stock"}
-              </p>
-              {isSingleUnitProduct(product) && <p className="text-sm text-slate-600">Limit one per order</p>}
-              <div className="flex flex-wrap gap-2">
+              {product.rating != null && <p className="mt-3 text-sm text-amber-800">Catalog rating: ★ {product.rating} / 5</p>}
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#e5e5dd] pt-5">
+                <p className="flex flex-wrap items-baseline gap-3">
+                  <span className="text-3xl font-semibold tracking-tight text-slate-950">{formatOrderPrice(product.price)}</span>
+                  {product.originalPrice != null && product.originalPrice > product.price &&
+                    <span className="text-sm text-slate-500 line-through">{formatOrderPrice(product.originalPrice)}</span>}
+                </p>
+                <p role="status" className={`rounded-full px-3 py-1 text-sm font-medium ${product.availableQuantity < 5
+                  ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-900"}`}>
+                  {productStockLabel(product.availableQuantity) || "In stock"}
+                </p>
+              </div>
+              {isSingleUnitProduct(product) && <p className="mt-2 text-sm text-slate-600">Limit one per order</p>}
+              <div className={`mt-5 grid gap-2.5 ${count === 0 ? "grid-cols-2" : ""}`}>
                 {count > 0 && limit === 1 ? (
                   <PremiumCartActions product={product} />
                 ) : count > 0 ? (
                   <>
-                    <button type="button" onClick={() => addToCart(product)} disabled={count >= limit}
-                      className="min-h-11 rounded-lg border border-slate-300 px-4 font-semibold text-blue-950 disabled:opacity-40">
-                      Add one more
+                    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5">
+                      <div role="group" aria-label="Cart quantity"
+                        className="inline-grid min-h-12 grid-cols-[2.5rem_1.75rem_2.5rem] items-stretch overflow-hidden rounded-xl border border-[#c6d3cb] bg-[#f4f7f4] text-[#17463a]">
+                        <button type="button" aria-label="Decrease quantity" onClick={() => updateQuantity(product.id, -1)}
+                          disabled={count <= 1} className="grid place-items-center hover:bg-emerald-100 disabled:opacity-35">
+                          <Icon name="minus" className="size-4" />
+                        </button>
+                        <span aria-live="polite" className="grid place-items-center text-sm font-semibold tabular-nums">{count}</span>
+                        <button type="button" aria-label="Increase quantity" onClick={() => addToCart(product)}
+                          disabled={count >= limit} className="grid place-items-center hover:bg-emerald-100 disabled:opacity-35">
+                          <Icon name="plus" className="size-4" />
+                        </button>
+                      </div>
+                      <Link to="/cart" className="inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#c6d3cb] px-2 text-center text-sm font-semibold text-[#17463a] hover:bg-emerald-50 sm:gap-2 sm:px-4">
+                        <Icon name="cart" className="size-4 shrink-0" /> Go to cart
+                      </Link>
+                    </div>
+                    <button type="button" onClick={() => removeFromCart(product.id)}
+                      className="inline-flex min-h-10 items-center gap-1.5 justify-self-start rounded-lg px-1.5 text-sm font-medium text-red-800 hover:bg-red-50">
+                      <Icon name="trash" className="size-4" /> Remove from cart
                     </button>
-                    <Link to="/cart" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-4 font-semibold text-blue-950">
-                      <Icon name="cart" /> Go to cart ({count})
-                    </Link>
                   </>
                 ) : (
                   <button type="button" onClick={() => addToCart(product)} disabled={limit === 0}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-4 font-semibold text-blue-950 disabled:opacity-40">
-                    <Icon name="cart" /> Add to cart
+                    className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[#c6d3cb] px-2 text-sm font-semibold text-[#17463a] hover:bg-emerald-50 disabled:opacity-40 sm:gap-2 sm:px-4">
+                    <Icon name="cart" className="size-4 shrink-0" /> Add to cart
                   </button>
                 )}
                 <button type="button" onClick={() => buyNow(product)} disabled={limit === 0}
-                  className="min-h-11 rounded-lg bg-blue-950 px-4 font-semibold text-white hover:bg-blue-800 disabled:opacity-40">Buy now</button>
+                  className="min-h-12 rounded-xl bg-[#17463a] px-3 text-sm font-semibold text-white hover:bg-[#12342b] disabled:opacity-40 sm:px-6">Buy now</button>
               </div>
-              <div className="border-t border-slate-200 pt-4">
-                <h2 className="font-semibold text-slate-950">Product information</h2>
-                {product.description && <p className="mt-2 whitespace-pre-wrap break-words text-slate-700">{product.description}</p>}
-                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-                  <dt className="text-slate-600">Category</dt><dd>{product.category}</dd>
-                  {product.color && <><dt className="text-slate-600">Color</dt><dd>{product.color}</dd></>}
-                  <dt className="text-slate-600">Product ID</dt><dd>{product.id}</dd>
-                </dl>
-              </div>
+              {(product.description?.trim() || product.color) && (
+                <section aria-labelledby="product-information" className="mt-6 border-t border-[#e5e5dd] pt-5">
+                  <h2 id="product-information" className="font-semibold text-[#12342b]">About this product</h2>
+                  {product.description?.trim() && (
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 sm:text-base">
+                      {product.description}
+                    </p>
+                  )}
+                  {product.color && (
+                    <dl className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                      <dt className="text-slate-600">Color</dt><dd className="font-medium text-slate-900">{product.color}</dd>
+                    </dl>
+                  )}
+                </section>
+              )}
             </section>
-          </div>
-          <ProductReviews productId={product.id} />
+          </ProductGallery>
           {related.length > 0 && (
             <section aria-labelledby="related-heading" className="mt-10 border-t border-slate-200 pt-6">
               <h2 id="related-heading" className="mb-4 text-xl font-semibold">Similar products</h2>
@@ -137,6 +163,7 @@ function ProductDetailContent({ id }: { id: number }) {
               </div>
             </section>
           )}
+          <ProductReviews productId={product.id} />
         </>
       )}
     </main>

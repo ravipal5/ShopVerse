@@ -4,6 +4,7 @@ import { formatOrderPrice, getOrderData, isSimulatedPayment, paymentMethodLabels
   updateAccountData, type OrderDetails, type OrderSummary } from "../services/orderService";
 
 import OrderInvoice from "../components/OrderInvoice";
+import Icon from "../components/Icon";
 import PaymentQr from "../components/PaymentQr";
 import { invoiceNumber } from "../services/invoicePdf";
 
@@ -15,6 +16,66 @@ const reasons = {
   PAYMENT_EXPIRED: "Payment link expired", PAYMENT_LINK_CANCELLED: "Payment link cancelled",
 };
 const customerReasons = ["CHANGED_MY_MIND", "WRONG_ITEM", "WRONG_ADDRESS", "DUPLICATE_ORDER", "OTHER"] as const;
+
+const orderStatuses: Record<string, { label: string; color: string }> = {
+  PENDING_PAYMENT: { label: "Payment pending", color: "bg-amber-100 text-amber-900" },
+  PLACED: { label: "Placed", color: "bg-blue-100 text-blue-900" },
+  CONFIRMED: { label: "Confirmed", color: "bg-blue-100 text-blue-900" },
+  SHIPPED: { label: "Shipped", color: "bg-indigo-100 text-indigo-900" },
+  DELIVERED: { label: "Delivered", color: "bg-emerald-100 text-emerald-900" },
+  CANCELLED: { label: "Cancelled", color: "bg-rose-100 text-rose-900" },
+};
+
+function OrderHistoryRow({ order }: { order: OrderSummary }) {
+  const status = orderStatuses[order.status] ?? { label: order.status, color: "bg-slate-100 text-slate-800" };
+  const destination = [...new Set([order.deliveryCity, order.deliveryState].filter(Boolean))].join(", ");
+  const products = order.products ?? [];
+
+  return (
+    <li className="relative hover:bg-slate-50">
+      <div className="grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-5">
+        <div className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <Link to={`/orders/${order.id}`}
+              className="font-semibold text-blue-800 hover:underline after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-blue-700">
+              Order #{order.id}
+            </Link>
+            <span className="text-sm text-slate-600">{order.createdAt.slice(0, 10)}</span>
+          </div>
+          {products.length > 0 && (
+            <ul className="space-y-2">
+              {products.map((product) => {
+                const content = <>
+                  <div className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border border-slate-200 bg-slate-100 text-slate-500">
+                    <Icon name="bag" />
+                    {product.image && <img src={product.image} alt="" loading="lazy"
+                      className="absolute inset-0 size-full bg-white object-contain"
+                      onError={(event) => { event.currentTarget.hidden = true; }} />}
+                  </div>
+                  <span className="min-w-0 break-words text-sm font-medium">{product.name}</span>
+                </>;
+                return (
+                  <li key={product.id} className="flex items-center gap-3">
+                    {product.productId != null ? (
+                      <Link to={`/products/${product.productId}`} state={{ returnTo: "/orders" }}
+                        className="relative z-10 flex min-w-0 items-center gap-3 text-blue-900 hover:underline">{content}</Link>
+                    ) : <div className="flex min-w-0 items-center gap-3 text-slate-900">{content}</div>}
+                    <span className="shrink-0 text-xs text-slate-600">× {product.quantity}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:flex-col sm:items-end">
+          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.color}`}>{status.label}</span>
+          {destination && <span className="text-slate-600">Destination · {destination}</span>}
+          <span className="font-semibold text-slate-950">{formatOrderPrice(order.totalAmount)}</span>
+        </div>
+      </div>
+    </li>
+  );
+}
 
 export default function OrdersPage() {
   const { orderId } = useParams();
@@ -189,7 +250,13 @@ export default function OrdersPage() {
             <ul className="divide-y divide-slate-200">
               {details.items.map((item, index) => (
                 <li key={index} className="flex justify-between gap-4 py-3">
-                  <span>{item.name} × {item.quantity} · {formatOrderPrice(item.unitPrice)} each</span>
+                  <span>
+                    {item.productId != null ? (
+                      <Link to={`/products/${item.productId}`} state={{ returnTo: `/orders/${details.id}` }}
+                        className="font-medium text-blue-900 hover:underline">{item.name}</Link>
+                    ) : item.name}
+                    {" × "}{item.quantity} · {formatOrderPrice(item.unitPrice)} each
+                  </span>
                   <span>{formatOrderPrice(item.lineTotal)}</span>
                 </li>
               ))}
@@ -204,19 +271,11 @@ export default function OrdersPage() {
               className="min-h-11 rounded-lg border border-slate-300 px-2">
               <option value="all">All orders</option>
               {[...new Set(current.orders.map((order) => order.status))].map((status) =>
-                <option key={status} value={status}>{status.replaceAll("_", " ").toLowerCase()}</option>)}
+                <option key={status} value={status}>{orderStatuses[status]?.label ?? status}</option>)}
             </select>
           </label>
           <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
-            {filtered?.map((order) => (
-              <li key={order.id}>
-                <Link to={`/orders/${order.id}`} className="flex flex-wrap justify-between gap-3 p-5 hover:bg-slate-50">
-                  <span className="font-semibold text-blue-800">Order #{order.id}</span>
-                  <span>{order.createdAt.slice(0, 10)} · {order.status.replaceAll("_", " ").toLowerCase()}</span>
-                  <span>{formatOrderPrice(order.totalAmount)}</span>
-                </Link>
-              </li>
-            ))}
+            {filtered?.map((order) => <OrderHistoryRow key={order.id} order={order} />)}
           </ul>
         </>
       )}

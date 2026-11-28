@@ -29,6 +29,24 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByUser_EmailIgnoreCaseOrderByCreatedAtDescIdDesc(String email);
 
     @Query("""
+        select item.order.id as orderId, item.id as id, product.id as productId, item.productName as name,
+               product.image as image, item.quantity as quantity
+        from OrderItem item left join item.product product
+        where upper(item.order.user.email) = upper(:email)
+        order by item.id
+        """)
+    List<HistoryProduct> findHistoryProducts(String email);
+
+    interface HistoryProduct {
+        Long getOrderId();
+        Long getId();
+        Long getProductId();
+        String getName();
+        String getImage();
+        int getQuantity();
+    }
+
+    @Query("""
         select count(item) > 0 from OrderItem item
         where item.order.user.id = :userId and item.product.id = :productId
           and item.order.status not in :excludedStatuses

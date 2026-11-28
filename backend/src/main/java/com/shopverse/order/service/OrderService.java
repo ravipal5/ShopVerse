@@ -31,6 +31,7 @@ import java.util.TreeMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Comparator;
+import java.util.stream.Collectors;
 
 @Service
 public class OrderService {
@@ -287,9 +288,16 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public List<OrderDetails.Summary> history(String email) {
-        return orders.findByUser_EmailIgnoreCaseOrderByCreatedAtDescIdDesc(email).stream()
+        var history = orders.findByUser_EmailIgnoreCaseOrderByCreatedAtDescIdDesc(email);
+        if (history.isEmpty()) return List.of();
+        var products = orders.findHistoryProducts(email).stream().collect(Collectors.groupingBy(
+            OrderRepository.HistoryProduct::getOrderId,
+            Collectors.mapping(item -> new OrderDetails.HistoryProduct(
+                item.getId(), item.getProductId(), item.getName(), item.getImage(), item.getQuantity()), Collectors.toList())));
+        return history.stream()
             .map(order -> new OrderDetails.Summary(order.getId(), order.getStatus(), order.getTotalAmount(),
-                order.getCreatedAt()))
+                order.getCreatedAt(), order.getDeliveryCity(), order.getDeliveryState(),
+                products.getOrDefault(order.getId(), List.of())))
             .toList();
     }
 
@@ -303,7 +311,7 @@ public class OrderService {
     private OrderDetails toDetails(Order order) {
         var delivery = new OrderDetails.Delivery(order.getDeliveryName(), order.getDeliveryAddress(),
             order.getDeliveryCity(), order.getDeliveryPincode(), order.getDeliveryPhone(), order.getDeliveryState());
-        var items = order.getItems().stream().map(item -> new OrderDetails.Item(item.getProductName(),
+        var items = order.getItems().stream().map(item -> new OrderDetails.Item(item.getProduct().getId(), item.getProductName(),
             item.getUnitPrice(), item.getQuantity(), item.getLineTotal())).toList();
         String restriction = cancellationRestriction(order);
         return new OrderDetails(order.getId(), order.getStatus(), order.getTotalAmount(),

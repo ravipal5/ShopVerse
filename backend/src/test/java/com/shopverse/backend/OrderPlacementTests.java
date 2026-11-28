@@ -318,6 +318,7 @@ class OrderPlacementTests {
         user.setPasswordHash(passwordEncoder.encode(password));
         users.flush();
         var product = stockedProduct(3);
+        product.setImage("https://example.com/order-thumbnail.webp");
         var relatedProduct = stockedProduct(2);
         var outOfStockProduct = stockedProduct(0);
         product.setDescription("Sample product description");
@@ -417,10 +418,18 @@ class OrderPlacementTests {
             .andExpect(jsonPath("$.delivery.phone").value("9000000000"))
             .andExpect(jsonPath("$.delivery.state").value("Delhi"))
             .andExpect(jsonPath("$.items[0].name").value(product.getName()))
+            .andExpect(jsonPath("$.items[0].productId").value(product.getId()))
             .andExpect(jsonPath("$.paymentMethod").value("CASH_ON_DELIVERY"));
         mvc.perform(get("/api/orders").session(session))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].id").value(orderId.intValue()));
+            .andExpect(jsonPath("$[0].id").value(orderId.intValue()))
+            .andExpect(jsonPath("$[0].status").value("PLACED"))
+            .andExpect(jsonPath("$[0].deliveryCity").value("Test city"))
+            .andExpect(jsonPath("$[0].deliveryState").value("Delhi"))
+            .andExpect(jsonPath("$[0].products[0].name").value(product.getName()))
+            .andExpect(jsonPath("$[0].products[0].productId").value(product.getId()))
+            .andExpect(jsonPath("$[0].products[0].image").value("https://example.com/order-thumbnail.webp"))
+            .andExpect(jsonPath("$[0].products[0].quantity").value(2));
         mvc.perform(get("/api/orders/saved-addresses").session(session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].address").value("Test address"));

@@ -53,6 +53,9 @@ export default function ProductReviews({ productId }: { productId: number }) {
             <p className="mt-2 text-sm text-slate-600">{feed.total
               ? `★ ${feed.average?.toFixed(1)} out of 5 from ${feed.total} ${feed.total === 1 ? "review" : "reviews"}`
               : "No customer reviews yet."}</p>
+            {feed.total > feed.reviews.length && (
+              <p className="mt-1 text-sm text-slate-600">Showing the {feed.reviews.length} most recent reviews.</p>
+            )}
             <ul className="mt-4 divide-y divide-slate-200">
               {feed.reviews.map((review) => (
                 <li key={review.id} className="py-3">
@@ -83,7 +86,11 @@ export default function ProductReviews({ productId }: { productId: number }) {
                 </button>
                 {message && <p role="status" className="text-sm">{message}</p>}
               </form>
-            ) : !user && <Link to="/login" state={{ from: location }} className="mt-3 inline-block text-sm text-blue-800 underline">Sign in to review a product you ordered</Link>}
+            ) : !user ? (
+              <Link to="/login" state={{ from: location }} className="mt-3 inline-block text-sm text-blue-800 underline">
+                Sign in to review a product you ordered
+              </Link>
+            ) : <p className="mt-3 text-sm text-slate-600">You can write a review after ordering this product.</p>}
           </>}
     </section>
   );

@@ -31,14 +31,19 @@ export default function ProductCard({ product, onAddToCart, quantity, onUpdateQu
   }, [id, location.hash]);
 
   return (
-    <article id={id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#deded5] bg-white">
-      <div className="relative">
-        <ProductCardImages product={product} />
+    <article id={id} className="relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#deded5] bg-white hover:border-[#b9c6bc]">
+      <div className="relative z-10">
+        <ProductCardImages product={product} returnTo={returnTo} previousReturnTo={previousReturnTo} />
         <div className="absolute right-2 top-2"><WishlistButton product={product} /></div>
       </div>
-      <div className="flex flex-1 flex-col px-2.5 pb-1.5 pt-2.5 sm:px-3">
+      <div className="flex flex-1 flex-col px-2.5 pb-3 pt-2.5 sm:px-3">
         <p className="text-xs text-slate-600">{product.category}{product.color && ` · ${product.color}`}</p>
-        <h3 className="mt-1 break-words text-sm font-semibold text-slate-950 sm:text-base">{product.name}</h3>
+        <h3 className="mt-1 break-words text-sm font-semibold text-slate-950 sm:text-base">
+          <Link ref={detailsLink} to={`/products/${product.id}`} state={{ returnTo, previousReturnTo }}
+            className="hover:underline after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-blue-700">
+            {product.name}
+          </Link>
+        </h3>
         {product.rating != null && <p className="mt-1 text-xs text-amber-800">★ {product.rating} / 5</p>}
         <div className="my-2 flex flex-wrap items-baseline gap-x-2">
           <span className="font-semibold text-slate-950">₹{product.price.toLocaleString("en-IN")}</span>
@@ -47,7 +52,7 @@ export default function ProductCard({ product, onAddToCart, quantity, onUpdateQu
         </div>
         {stockLabel && <p className="mb-2 text-xs font-semibold text-amber-900">{stockLabel}</p>}
         {isSingleUnitProduct(product) && <p className="mb-2 text-xs text-slate-600">Limit one per order</p>}
-        <div className="mt-auto">
+        <div className="relative z-10 mt-auto">
           {quantity === 0 ? (
             <button type="button" onClick={() => onAddToCart(product)} aria-label={`Add ${product.name} to cart`}
               disabled={max === 0}
@@ -67,10 +72,6 @@ export default function ProductCard({ product, onAddToCart, quantity, onUpdateQu
                 className="grid min-h-11 min-w-9 place-items-center hover:bg-slate-100 disabled:opacity-40"><Icon name="plus" /></button>
             </div>
           )}
-          <Link ref={detailsLink} to={`/products/${product.id}`} state={{ returnTo, previousReturnTo }}
-            className="mt-1 flex min-h-11 items-center justify-center gap-1 rounded-lg text-xs font-medium text-blue-900 hover:bg-slate-100 sm:text-sm">
-            View details <Icon name="next" className="size-3" />
-          </Link>
         </div>
       </div>
     </article>

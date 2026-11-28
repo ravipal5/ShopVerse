@@ -56,15 +56,16 @@ function CartPage() {
                   key={item.product.id}
                   className="flex flex-wrap items-center gap-4 py-5"
                 >
-                  <img
-                    src={item.product.image ?? undefined}
-                    alt={item.product.name}
-                    className="h-24 w-24 rounded-lg object-cover"
-                  />
+                  <Link to={`/products/${item.product.id}`} state={{ returnTo: "/cart" }}
+                    aria-label={`View ${item.product.name} details`} className="grid size-24 shrink-0 place-items-center rounded-lg bg-slate-50">
+                    {item.product.image ? <img src={item.product.image} alt="" className="size-full rounded-lg object-contain" />
+                      : <span className="text-xs text-slate-600">No photo</span>}
+                  </Link>
 
                   <div className="min-w-0 flex-1">
                     <h2 className="font-semibold text-slate-900">
-                      {item.product.name}
+                      <Link to={`/products/${item.product.id}`} state={{ returnTo: "/cart" }}
+                        className="hover:underline">{item.product.name}</Link>
                     </h2>
                     <p className="mt-1 text-slate-600">
                       ₹{item.product.price.toLocaleString("en-IN")}

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import type { Product } from "../services/productService";
 import Icon from "./Icon";
 
-export default function ProductCardImages({ product }: { product: Product }) {
+export default function ProductCardImages({ product, returnTo, previousReturnTo }: {
+  product: Product; returnTo: string; previousReturnTo?: string;
+}) {
   const photos = [...new Set([product.image, ...(product.galleryImages ?? [])]
     .filter((url): url is string => Boolean(url?.trim())))];
   const total = photos.length;
@@ -40,10 +43,12 @@ export default function ProductCardImages({ product }: { product: Product }) {
   return (
     <div ref={frame} className="relative aspect-[4/3] overflow-hidden bg-[#f2f2ed]"
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-      {total > 0 ? (
-        <img src={photos[activeIndex]} alt={product.name} loading="lazy" decoding="async"
-          className="h-full w-full object-contain p-2" />
-      ) : <div className="grid h-full place-items-center text-xs text-slate-600">No photo</div>}
+      <Link to={`/products/${product.id}`} state={{ returnTo, previousReturnTo }}
+        aria-label={`View ${product.name} details`} className="block h-full">
+        {total > 0 ? (
+          <img src={photos[activeIndex]} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain p-2" />
+        ) : <div className="grid h-full place-items-center text-xs text-slate-600">No photo</div>}
+      </Link>
       {total > 1 && (
         <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
           <button type="button" aria-label={`Previous photo of ${product.name}`}

@@ -33,6 +33,9 @@ export interface OrderSummary {
   status: string;
   totalAmount: number;
   createdAt: string;
+  deliveryCity?: string | null;
+  deliveryState?: string | null;
+  products?: { id: number; productId?: number | null; name: string; quantity: number; image: string | null }[];
 }
 
 export interface OrderDetails extends OrderSummary {
@@ -44,7 +47,7 @@ export interface OrderDetails extends OrderSummary {
   canCancel: boolean;
   cancellationMessage: string | null;
   cancellationReason: string | null;
-  items: { name: string; unitPrice: number; quantity: number; lineTotal: number }[];
+  items: { productId?: number; name: string; unitPrice: number; quantity: number; lineTotal: number }[];
 }
 
 export async function refreshOrderPayment(id: number): Promise<OrderDetails> {
