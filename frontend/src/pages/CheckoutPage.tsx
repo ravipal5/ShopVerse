@@ -1,27 +1,80 @@
 
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCart } from "../context/CartContext";
 
 function CheckoutPage() {
-  const { cart } = useCart();
+  const { cart, clearCart } = useCart();
 
   const [fullName, setFullName] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [pincode, setPincode] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("upi");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [receipt, setReceipt] = useState<{ id: number; totalAmount: number }>();
+  const attempt = useRef<{ payload: string; id: string } | null>(null);
 
   const cartTotal = cart.reduce(
     (total, item) => total + item.product.price * item.quantity,
     0
   );
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
 
-    alert(
-      "Checkout form validated! Order placement and payment are not implemented yet."
+    setIsSubmitting(true);
+    setError("");
+    try {
+      const payload = {
+        fullName: fullName.trim(),
+        address: address.trim(),
+        city: city.trim(),
+        pincode,
+        items: cart.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+      };
+      const serialized = JSON.stringify(payload);
+      if (attempt.current?.payload !== serialized) {
+        attempt.current = { payload: serialized, id: crypto.randomUUID() };
+      }
+
+      const baseUrl = import.meta.env.VITE_API_BASE_URL;
+      const csrf = await fetch(`${baseUrl}/api/auth/csrf`, { credentials: "include" });
+      if (!csrf.ok) throw new Error("Unable to initialize checkout. Please retry.");
+      const { token } = await csrf.json();
+      const response = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": token },
+        body: JSON.stringify({ ...payload, requestId: attempt.current.id }),
+      });
+      if (response.status === 409) {
+        throw new Error("Stock is unavailable or has changed. Check the quantities in your cart.");
+      }
+      if (response.status === 400) {
+        throw new Error("Check your delivery details and cart quantities. Each product allows 1 to 99 units.");
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("Unable to authorize checkout. Please sign in again if your session has expired.");
+      }
+      if (!response.ok) throw new Error("Unable to place the order. Please retry.");
+      setReceipt(await response.json());
+      clearCart();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to place the order. Please retry.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  if (receipt) {
+    return (
+      <main className="mx-auto max-w-4xl px-6 py-12">
+        <h1 className="text-2xl font-bold text-blue-950">Order #{receipt.id} placed</h1>
+        <p className="mt-3">Cash on delivery · ₹{receipt.totalAmount.toLocaleString("en-IN")}</p>
+        <Link to="/" className="mt-6 inline-block font-medium text-blue-800">Continue Shopping</Link>
+      </main>
     );
   }
 
@@ -69,6 +122,7 @@ function CheckoutPage() {
                 </label>
                 <input
                   id="fullName"
+                  maxLength={120}
                   value={fullName}
                   onChange={(event) => setFullName(event.target.value)}
                   required
@@ -83,6 +137,7 @@ function CheckoutPage() {
                 </label>
                 <textarea
                   id="address"
+                  maxLength={300}
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                   required
@@ -99,6 +154,7 @@ function CheckoutPage() {
                   </label>
                   <input
                     id="city"
+                    maxLength={100}
                     value={city}
                     onChange={(event) => setCity(event.target.value)}
                     required
@@ -132,51 +188,7 @@ function CheckoutPage() {
               2. Payment Method
             </h2>
 
-            <div className="space-y-4">
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-slate-50">
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="upi"
-                  checked={paymentMethod === "upi"}
-                  onChange={(event) => setPaymentMethod(event.target.value)}
-                />
-                <span>UPI (Google Pay, PhonePe, Paytm)</span>
-              </label>
-
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-slate-50">
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="card"
-                  checked={paymentMethod === "card"}
-                  onChange={(event) => setPaymentMethod(event.target.value)}
-                />
-                <span>Credit / Debit Card</span>
-              </label>
-
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-slate-50">
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="netbanking"
-                  checked={paymentMethod === "netbanking"}
-                  onChange={(event) => setPaymentMethod(event.target.value)}
-                />
-                <span>Net Banking</span>
-              </label>
-
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-slate-50">
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="cod"
-                  checked={paymentMethod === "cod"}
-                  onChange={(event) => setPaymentMethod(event.target.value)}
-                />
-                <span>Cash on Delivery (COD)</span>
-              </label>
-            </div>
+            <p>Cash on delivery</p>
           </section>
         </div>
 
@@ -212,14 +224,13 @@ function CheckoutPage() {
 
           <button
             type="submit"
+            disabled={isSubmitting}
             className="mt-6 w-full rounded-lg bg-blue-900 px-4 py-3 font-semibold text-white hover:bg-blue-800"
           >
-            Place Order
+            {isSubmitting ? "Placing order..." : "Place Order"}
           </button>
 
-          <p className="mt-3 text-xs text-slate-500">
-            Demo checkout only. No payment is processed and no order is saved.
-          </p>
+          {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
         </aside>
       </form>
     </main>

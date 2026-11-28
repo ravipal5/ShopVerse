@@ -1,6 +1,6 @@
 # ShopVerse
 
-ShopVerse is an M.Tech e-commerce project focused on personalized, inventory-aware product recommendations. The current application includes a searchable product catalog, product details, an in-memory cart, account registration and sign-in, and a protected demo checkout. Order placement, payment processing, and recommendation experiments are pending.
+ShopVerse is an M.Tech e-commerce project focused on personalized, inventory-aware product recommendations. The current application includes a searchable product catalog, product details, an in-memory cart, account registration and sign-in, and cash-on-delivery checkout with stock validation. Online payments, order history, and recommendation experiments are pending.
 
 ## Local setup on Windows
 

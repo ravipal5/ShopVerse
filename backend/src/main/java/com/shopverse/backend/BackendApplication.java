@@ -10,7 +10,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @EnableJpaRepositories(basePackages = {
     "com.shopverse.product.repository",
     "com.shopverse.user.repository",
-    "com.shopverse.inventory.repository"
+    "com.shopverse.inventory.repository",
+    "com.shopverse.order.repository"
 })
 @EntityScan(basePackages = {
     "com.shopverse.product.entity",
