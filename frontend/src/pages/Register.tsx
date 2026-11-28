@@ -30,12 +30,24 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
   setMessage("");
 
   try {
+    const baseUrl = import.meta.env.VITE_API_BASE_URL;
+    const csrfResponse = await fetch(`${baseUrl}/api/auth/csrf`, {
+      credentials: "include",
+    });
+
+    if (!csrfResponse.ok) {
+      throw new Error("Unable to initialize secure registration. Please retry.");
+    }
+
+    const { token }: { token: string } = await csrfResponse.json();
     const response = await fetch(
-      `${import.meta.env.VITE_API_BASE_URL}/api/auth/register`,
+      `${baseUrl}/api/auth/register`,
       {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          "X-XSRF-TOKEN": token,
         },
         body: JSON.stringify({
           fullName,
@@ -45,11 +57,13 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
       }
     );
 
-    const data = await response.json();
-
     if (!response.ok) {
+      if (response.status === 403) {
+        throw new Error("Security verification failed. Please retry registration.");
+      }
+      const data = await response.json().catch(() => null);
       throw new Error(
-        data.message || "Registration failed. Please try again."
+        data?.message || "Registration failed. Please try again."
       );
     }
 
