@@ -6,8 +6,6 @@ Guest carts are saved in the browser. Signing in merges those items into the acc
 
 Use the heart on a product card or detail page to save it to **Profile → Wishlist**. Guest favorites saved in the browser merge into the account’s wishlist when the customer signs in.
 
-See [PROJECT_MEMORY.md](PROJECT_MEMORY.md) for the implementation checkpoint, remaining work, and final project goal.
-
 ## Account verification and password recovery
 
 During sign-up, customers can enter an optional mobile number and verify it by SMS after the account is created. A rejected or skipped mobile verification leaves email sign-in available. On the sign-in page, **Email and password** and **Mobile code** open the same account. Mobile sign-in requires a previously verified number.
@@ -54,6 +52,8 @@ The development catalog seeds 183 distinct products across 22 categories with ma
 After checkout, ShopVerse opens the saved order details, including a stable invoice number derived from the order ID. The action row lets customers preview or download an eligible invoice and request cancellation when available. The PDF includes delivery and payment details, item quantities and prices, and a charges breakdown. ShopVerse currently charges no separate convenience or platform fee and stores no separate GST amount. The profile menu contains account settings, an address book, a checkout payment preference, notification preferences, and logout. Current notification settings save preferences, with delivery pending.
 
 Eligible pre-shipment orders can be cancelled with a reason. Cancelling an unpaid online order requires closing its Razorpay link. Captured online payments require a separate refund flow. Saved card tokenization is pending.
+
+Checkout deducts the purchased quantity from each product's available stock in PostgreSQL. Pending online payments hold that stock until confirmation, cancellation, or expiry. Eligible cancellations and expired payments restore stock. Retrying the same order request keeps the original order and stock deduction.
 
 Cash on delivery is available up to and including ₹30,000. Checkout disables it above the limit, and the server checks the total using current product prices.
 
@@ -148,3 +148,4 @@ Open [the storefront](http://localhost:5173). Use `localhost` for both the store
 - From `backend`, run `.\mvnw.cmd test` with PostgreSQL running and the database password and UTC setting from step 2 applied.
 - For a manual session check, register a test account first. While signed out, add a product to the cart and open checkout. Sign in when redirected and verify the return to checkout. After refreshing, check that the session is still active. Then sign out and confirm checkout redirects to sign-in.
 - To verify cart merging, add two units of an in-stock product while signed in, sign out, add three as a guest, then sign back in. The account cart should contain five units if the product permits that quantity. Save a product with its heart and verify it appears under **Profile → Wishlist** after signing in from another browser.
+- To verify stock, add a test product with five units in the admin dashboard, place a cash-on-delivery order for two, then reload the product list and storefront. The dashboard should show three units and the storefront should show **Only 3 left**. Cancel the order before shipment and verify the dashboard returns to five.
