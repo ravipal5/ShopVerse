@@ -12,6 +12,7 @@ export interface AuthUser {
   id: number;
   fullName: string;
   email: string;
+  admin: boolean;
 }
 
 interface AuthContextType {
@@ -49,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               id: data.id,
               fullName: data.fullName,
               email: data.email,
+              admin: data.admin === true,
             }
           : null
       );
@@ -83,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   id: data.id,
                   fullName: data.fullName,
                   email: data.email,
+                  admin: data.admin === true,
                 }
               : null
           );
@@ -102,6 +105,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isActive = false;
     };
   }, []);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId == null) return;
+    const controller = new AbortController();
+    function heartbeat() {
+      if (document.visibilityState !== "visible") return;
+      void fetch(`${API_BASE_URL}/api/auth/me`, { credentials: "include", cache: "no-store", signal: controller.signal })
+        .catch(() => {});
+    }
+    const timer = window.setInterval(heartbeat, 45_000);
+    document.addEventListener("visibilitychange", heartbeat);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", heartbeat);
+    };
+  }, [userId]);
 
   const logout = useCallback(async ({ toStorefront = false }: { toStorefront?: boolean } = {}) => {
     const csrfResponse = await fetch(`${API_BASE_URL}/api/auth/csrf`, {

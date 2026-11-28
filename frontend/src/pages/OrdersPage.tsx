@@ -14,6 +14,7 @@ const reasons = {
   CHANGED_MY_MIND: "Changed my mind", WRONG_ITEM: "Ordered the wrong item",
   WRONG_ADDRESS: "Incorrect delivery address", DUPLICATE_ORDER: "Duplicate order", OTHER: "Other",
   PAYMENT_EXPIRED: "Payment link expired", PAYMENT_LINK_CANCELLED: "Payment link cancelled",
+  ADMIN_CANCELLED: "Cancelled by the store",
 };
 const customerReasons = ["CHANGED_MY_MIND", "WRONG_ITEM", "WRONG_ADDRESS", "DUPLICATE_ORDER", "OTHER"] as const;
 
@@ -70,6 +71,7 @@ function OrderHistoryRow({ order }: { order: OrderSummary }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:flex-col sm:items-end">
           <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.color}`}>{status.label}</span>
           {destination && <span className="text-slate-600">Destination · {destination}</span>}
+          {order.shipmentLocation && <span className="text-slate-600">Shipment location · {order.shipmentLocation}</span>}
           <span className="font-semibold text-slate-950">{formatOrderPrice(order.totalAmount)}</span>
         </div>
       </div>
@@ -179,6 +181,7 @@ export default function OrdersPage() {
             <p>Invoice number: <span className="font-semibold">{invoiceNumber(details.id)}</span></p>
             <p>Status: {details.status.replaceAll("_", " ").toLowerCase()}</p>
             <p>Order date: {details.createdAt.slice(0, 10)}</p>
+            {details.shipmentLocation && <p>Shipment location: {details.shipmentLocation}</p>}
             <p>{paymentMethodLabels[details.paymentMethod]}
               {isSimulatedPayment(details.paymentMethod) && ". No money charged."}</p>
             {details.paymentUrl && (

@@ -35,6 +35,7 @@ export interface OrderSummary {
   createdAt: string;
   deliveryCity?: string | null;
   deliveryState?: string | null;
+  shipmentLocation?: string | null;
   products?: { id: number; productId?: number | null; name: string; quantity: number; image: string | null }[];
 }
 

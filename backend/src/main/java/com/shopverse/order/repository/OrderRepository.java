@@ -5,6 +5,7 @@ import com.shopverse.order.entity.OrderStatus;
 import com.shopverse.order.dto.PlaceOrderRequest.PaymentMethod;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
 import jakarta.persistence.LockModeType;
 
@@ -21,6 +22,13 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Order> findForUpdateByPaymentLinkId(String paymentLinkId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Order> findForUpdateById(Long id);
+
+    boolean existsByUser_IdAndStatus(Long userId, OrderStatus status);
+
+    @EntityGraph(attributePaths = {"user", "items"})
+    List<Order> findAllByOrderByCreatedAtDescIdDesc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<Order> findTop50ByPaymentMethodAndStatusAndCreatedAtBeforeOrderByIdAsc(

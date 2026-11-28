@@ -11,6 +11,7 @@ import com.shopverse.user.entity.User;
 import com.shopverse.user.repository.UserRepository;
 import com.shopverse.user.service.UserService;
 import com.shopverse.user.service.AccountPrincipal;
+import com.shopverse.user.service.AccountPresence;
 import com.shopverse.user.service.AccountSecurityService;
 import com.shopverse.user.service.AccountSecurityService.Challenge;
 
@@ -48,6 +49,7 @@ public class AuthController {
     private final UserRepository userRepository;
     private final AuthenticationManager authenticationManager;
     private final AccountSecurityService accountSecurity;
+    private final AccountPresence presence;
 
     private static final SecurityContextRepository SECURITY_CONTEXT_REPOSITORY =
             new HttpSessionSecurityContextRepository();
@@ -56,11 +58,12 @@ public class AuthController {
             UserService userService,
             UserRepository userRepository,
             AuthenticationManager authenticationManager,
-            AccountSecurityService accountSecurity) {
+            AccountSecurityService accountSecurity, AccountPresence presence) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.authenticationManager = authenticationManager;
         this.accountSecurity = accountSecurity;
+        this.presence = presence;
     }
 
     @PostMapping("/register")
@@ -139,7 +142,10 @@ public class AuthController {
             .filter(account -> Objects.equals(account.getCredentialStamp(), principal.credentialStamp())
                 && account.getEmail().equals(principal.getUsername()))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        var previousSession = request.getSession(false);
+        if (previousSession != null) presence.end(previousSession.getId());
         saveSession(authentication, request, response);
+        presence.mark(request.getSession().getId(), user.getId());
         return new LoginResponse(user.getId(), user.getFullName(), user.getEmail());
     }
 
@@ -160,7 +166,7 @@ public class AuthController {
 
 
 @GetMapping("/me")
-public ResponseEntity<AuthStatusResponse> getCurrentUser() {
+public ResponseEntity<AuthStatusResponse> getCurrentUser(HttpServletRequest request) {
 
     var authentication =
             SecurityContextHolder.getContext().getAuthentication();
@@ -170,21 +176,25 @@ public ResponseEntity<AuthStatusResponse> getCurrentUser() {
             || authentication instanceof AnonymousAuthenticationToken) {
 
         return ResponseEntity.ok(
-                new AuthStatusResponse(false, null, null, null)
+                new AuthStatusResponse(false, null, null, null, false)
         );
     }
 
     return userRepository.findByEmailIgnoreCase(authentication.getName())
-            .map(user -> ResponseEntity.ok(
+            .map(user -> {
+                var session = request.getSession(false);
+                if (session != null) presence.mark(session.getId(), user.getId());
+                return ResponseEntity.ok(
                     new AuthStatusResponse(
                             true,
                             user.getId(),
                             user.getFullName(),
-                            user.getEmail()
+                            user.getEmail(),
+                            user.isAdministrator()
                     )
-            ))
+            ); })
             .orElseGet(() -> ResponseEntity.ok(
-                    new AuthStatusResponse(false, null, null, null)
+                    new AuthStatusResponse(false, null, null, null, false)
             ));
 }
 
@@ -198,6 +208,7 @@ public ResponseEntity<?> logout(
 
     var session = request.getSession(false);
     if (session != null) {
+        presence.end(session.getId());
         session.invalidate();
     }
 

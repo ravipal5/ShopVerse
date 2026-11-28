@@ -5,7 +5,9 @@ import com.shopverse.user.entity.User;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
@@ -22,4 +24,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByMobile(String mobile);
     boolean existsByIdAndEmailAndCredentialStamp(Long id, String email, String credentialStamp);
+
+    @Query("select u from User u where coalesce(u.accountDeleted, false) = false order by u.createdAt desc, u.id desc")
+    List<User> findActiveAccounts();
 }

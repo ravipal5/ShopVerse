@@ -59,6 +59,7 @@ export async function getRecommendations(signal: AbortSignal): Promise<Recommend
   await Promise.all(pendingInteractions);
   const response = await fetch(`${API_BASE_URL}/api/recommendations`, {
     credentials: "include",
+    cache: "no-store",
     signal,
   });
   if (!response.ok) throw new Error("Failed to load recommendations");
@@ -66,7 +67,7 @@ export async function getRecommendations(signal: AbortSignal): Promise<Recommend
 }
 
 export async function getProducts(): Promise<Product[]> {
-  const response = await fetch(`${API_BASE_URL}/api/products`);
+  const response = await fetch(`${API_BASE_URL}/api/products`, { cache: "no-store" });
 
   if (!response.ok) {
     throw new Error("Failed to fetch products");
@@ -76,7 +77,7 @@ export async function getProducts(): Promise<Product[]> {
 }
 
 export async function getProductById(id: number, signal?: AbortSignal): Promise<Product> {
-  const response = await fetch(`${API_BASE_URL}/api/products/${id}`, { signal });
+  const response = await fetch(`${API_BASE_URL}/api/products/${id}`, { cache: "no-store", signal });
 
   if (!response.ok) {
     if (response.status === 404) {

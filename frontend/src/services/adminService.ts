@@ -1,0 +1,39 @@
+import type { SavedAddress } from "./orderService";
+
+export type OrderStatus = "PENDING_PAYMENT" | "PLACED" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+
+export const statusLabels: Record<OrderStatus, string> = {
+  PENDING_PAYMENT: "Payment pending",
+  PLACED: "Placed",
+  CONFIRMED: "Confirmed",
+  SHIPPED: "Shipped",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+};
+
+export type Customer = {
+  id: number; name: string; email: string; mobile: string | null; createdAt: string;
+  administrator: boolean; orderNotifications: boolean; recommendationNotifications: boolean;
+};
+
+export type CatalogProduct = { id: number; name: string; category: string; price: number; availableQuantity: number };
+export type AdminOrder = {
+  id: number; customerId: number; customerName: string; createdAt: string; status: OrderStatus; totalAmount: number;
+  deliveryCity: string | null; deliveryState: string | null; shipmentLocation: string | null;
+  products: { name: string; quantity: number }[]; statusChoices: OrderStatus[];
+};
+export type ChartPoint = { label: string; value: number };
+export type DashboardData = {
+  customers: Customer[]; products: CatalogProduct[]; orders: AdminOrder[];
+  registrations: ChartPoint[]; categories: ChartPoint[]; onlineIds: number[];
+};
+export type CustomerDetails = { customer: Customer; addresses: SavedAddress[] };
+
+const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+
+export async function getAdminData<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${baseUrl}/api/admin${path}`, { credentials: "include", cache: "no-store", signal });
+  if (response.status === 403 || response.status === 401) throw new Error("Sign in with an administrator account.");
+  if (!response.ok) throw new Error("Unable to load administration data. Try again.");
+  return response.json();
+}

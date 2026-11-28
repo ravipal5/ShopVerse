@@ -79,6 +79,9 @@ export default function AccountPage() {
                 <Icon name={icon} className="size-4 shrink-0" /> {label}
               </NavLink>
             ))}
+            {user?.admin && <Link to="/admin" className={navigationClass(false)}>
+              <Icon name="dashboard" className="size-4 shrink-0" /> Admin dashboard
+            </Link>}
             <button type="button" onClick={() => void signOut()} disabled={signingOut}
               className={navigationClass(false) + " text-red-800"}>
               <Icon name="logout" className="size-4 shrink-0" /> {signingOut ? "Logging out…" : "Log out"}

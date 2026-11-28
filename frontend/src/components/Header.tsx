@@ -121,6 +121,9 @@ export default function Header({ searchTerm, onSearchChange }: HeaderProps) {
                         <Icon name={icon} className="size-4 shrink-0" />{label}
                       </Link>
                     ))}
+                    {user?.admin && <Link to="/admin" onClick={closeMenu} className={menuAction}>
+                      <Icon name="dashboard" className="size-4" /> Admin dashboard
+                    </Link>}
                     <button type="button" onClick={() => void handleLogout()} disabled={loggingOut} className={menuAction}>
                       <Icon name="logout" className="size-4 shrink-0" />{loggingOut ? "Logging out…" : "Log out"}
                     </button>

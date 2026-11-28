@@ -65,6 +65,16 @@ To demonstrate checkout without a Razorpay account, set `$env:SHOPVERSE_PAYMENT_
 
 For phone testing on the same Wi-Fi, run the built frontend preview bound to your LAN IP with `npm run preview -- --host <LAN-IP> --port 5176 --strictPort`. Set `VITE_QR_APPROVAL_ORIGIN=http://<LAN-IP>:5176` in the desktop storefront environment before starting Vite. The approval page uses the same-origin QR API proxy. Keep the backend bound to loopback. In a hosted setup, serve the approval page and proxy its QR endpoint under the same HTTPS origin.
 
+## Admin dashboard
+
+Set `SHOPVERSE_ADMIN_EMAIL` and `SHOPVERSE_ADMIN_PASSWORD` in the backend environment before startup to provision an administrator. Use a Gmail or Outlook address and a password of at least 12 characters and at most 72 UTF-8 bytes. To grant admin access to an existing account, provide its current password. Keep these values in ignored local configuration.
+
+Sign in with the administrator account and open [Admin Dashboard](http://localhost:5173/admin) or choose it from Profile. The dashboard shows customer and catalog counts, registration and category charts, recent orders, and accounts active within the last two minutes on the running server. Admins can view customer profiles and addresses, edit name, email, and notification preferences, and delete accounts. Deletion disables login, removes saved account data, and retains past orders. Accounts with pending payments require resolution before deletion.
+
+Order actions follow fulfilment and payment rules. Admins can record shipment location and advance eligible orders to shipped or delivered. Customers see the updates in My Orders. Administrator mobile sign-in and password recovery require configured OTP delivery. Local demo OTPs do not grant administrator access.
+
+Use **Customers → Add customer** to create a regular account with an initial password. In **Products**, use **Add product** to publish a listing and **Edit product** to update its description, photos, pricing, category, color, or available stock.
+
 ## Recommendations
 
 The storefront ranks in-stock products using category affinity from the signed-in customer's activity and product ratings. It excludes previously ordered products. Guests and customers without relevant activity see top-rated picks. Category affinity contributes 70% of the score and rating contributes 30%.

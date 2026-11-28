@@ -113,6 +113,7 @@ public class AccountSecurityService {
             : users.findForUpdateByMobile(normalized);
         if (account.isEmpty()) return fallbackChallenge();
         var user = account.get();
+        if (user.isAdministrator() && delivery.isDemoMode()) return fallbackChallenge();
         String destination = channel == Channel.EMAIL ? user.getEmail() : user.getMobile();
         Challenge challenge = issue(user, Purpose.PASSWORD_RESET, channel, destination, null);
         return challenge == null ? fallbackChallenge() : challenge;
@@ -124,6 +125,7 @@ public class AccountSecurityService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Mobile sign-in is unavailable.");
         }
         return users.findForUpdateByMobile(mobile)
+            .filter(user -> !user.isAdministrator() || !delivery.isDemoMode())
             .map(user -> issue(user, Purpose.MOBILE_LOGIN, Channel.SMS, user.getMobile(), null))
             .orElseGet(this::fallbackChallenge);
     }

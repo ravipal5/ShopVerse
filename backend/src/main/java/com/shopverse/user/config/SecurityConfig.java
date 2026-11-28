@@ -5,6 +5,7 @@ import com.shopverse.order.controller.RazorpayWebhookController;
 import com.shopverse.order.controller.QrPaymentController;
 import com.shopverse.user.repository.UserRepository;
 import com.shopverse.user.service.AccountPrincipal;
+import com.shopverse.user.service.AccountPresence;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -68,7 +69,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http, UserRepository users) throws Exception {
+            HttpSecurity http, UserRepository users, AccountPresence presence) throws Exception {
 
         var razorpayWebhook = PathPatternRequestMatcher.withDefaults()
             .matcher(HttpMethod.POST, RazorpayWebhookController.PATH);
@@ -86,7 +87,10 @@ public class SecurityConfig {
                                     principal.getUsername(), principal.credentialStamp()))) {
                         SecurityContextHolder.clearContext();
                         var session = request.getSession(false);
-                        if (session != null) session.invalidate();
+                        if (session != null) {
+                            presence.end(session.getId());
+                            session.invalidate();
+                        }
                     }
                     chain.doFilter(request, response);
                 }
@@ -101,6 +105,10 @@ public class SecurityConfig {
                 )
             )
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/products").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/products/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/products/*").hasRole("ADMIN")
                 .requestMatchers(razorpayWebhook, qrDecision).permitAll()
                 .requestMatchers(HttpMethod.GET, QrPaymentController.PATH).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/products/*/reviews", "/api/products/*/related",

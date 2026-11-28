@@ -15,6 +15,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import FloatingCart from "./components/FloatingCart";
 import QrApprovalPage from "./pages/QrApprovalPage";
 import { WishlistProvider } from "./context/WishlistContext";
+import AdminDashboard from "./pages/AdminDashboard";
 
 function AppRoutes() {
   return (
@@ -42,6 +43,7 @@ function AppRoutes() {
               <Route path="/orders/:orderId/invoice" element={<Navigate to=".." relative="path" replace />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/account/:section" element={<AccountPage />} />
+              <Route path="/admin" element={<AdminDashboard />} />
             </Route>
         </Routes>
         <FloatingCart />

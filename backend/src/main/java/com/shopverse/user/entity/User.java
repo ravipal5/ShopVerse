@@ -40,11 +40,31 @@ public class User {
 
     @Column(length = 36)
     private String credentialStamp;
+    private Boolean administrator;
+    private Boolean accountDeleted;
 
     public String getMobile() { return mobile; }
     public void setMobile(String mobile) { this.mobile = mobile; }
     public String getCredentialStamp() { return credentialStamp; }
     public void rotateCredentialStamp() { credentialStamp = java.util.UUID.randomUUID().toString(); }
+    public boolean isAdministrator() { return Boolean.TRUE.equals(administrator); }
+    public boolean isAccountDeleted() { return Boolean.TRUE.equals(accountDeleted); }
+
+    public void grantAdministratorAccess() {
+        this.administrator = true;
+        rotateCredentialStamp();
+    }
+
+    public void deleteAccount(String replacementPasswordHash) {
+        accountDeleted = true;
+        fullName = "Deleted account";
+        email = "deleted-" + java.util.UUID.randomUUID() + "@shopverse.invalid";
+        mobile = null;
+        passwordHash = replacementPasswordHash;
+        setNotificationPreferences(false, false);
+        preferredPaymentMethod = null;
+        rotateCredentialStamp();
+    }
 
     @Column(nullable = false)
     private String passwordHash;

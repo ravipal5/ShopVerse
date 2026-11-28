@@ -206,7 +206,39 @@ public class OrderService {
     public OrderDetails cancel(String email, Long id, CancellationReason reason) {
         var order = orders.findForUpdateByIdAndUser_EmailIgnoreCase(id, email)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (order.getStatus() == OrderStatus.CANCELLED) return toDetails(order);
+        if (order.getStatus() != OrderStatus.CANCELLED) cancelLocked(order, reason.name());
+        return toDetails(order);
+    }
+
+    public List<OrderStatus> fulfilmentChoices(Order order) {
+        var choices = new java.util.ArrayList<>(switch (order.getStatus()) {
+            case PLACED -> List.of(OrderStatus.PLACED, OrderStatus.CONFIRMED, OrderStatus.SHIPPED);
+            case CONFIRMED -> List.of(OrderStatus.CONFIRMED, OrderStatus.SHIPPED);
+            case SHIPPED -> List.of(OrderStatus.SHIPPED, OrderStatus.DELIVERED);
+            default -> List.of(order.getStatus());
+        });
+        if (cancellationRestriction(order) == null) choices.add(OrderStatus.CANCELLED);
+        return choices;
+    }
+
+    @Transactional
+    public void updateFulfilment(Long id, OrderStatus status, String shipmentLocation) {
+        var order = orders.findForUpdateById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
+        if (!fulfilmentChoices(order).contains(status)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This status change is unavailable for the order.");
+        }
+        if (status == OrderStatus.CANCELLED && order.getStatus() != status) {
+            cancelLocked(order, "ADMIN_CANCELLED");
+        } else {
+            order.setStatus(status);
+            if (status == OrderStatus.SHIPPED || status == OrderStatus.DELIVERED) {
+                order.setShipmentLocation(shipmentLocation == null || shipmentLocation.isBlank() ? null : shipmentLocation.strip());
+            }
+        }
+    }
+
+    private void cancelLocked(Order order, String reason) {
         String restriction = cancellationRestriction(order);
         if (restriction != null) throw new ResponseStatusException(HttpStatus.CONFLICT, restriction);
         if (order.getStatus() == OrderStatus.PENDING_PAYMENT && order.getPaymentMethod() == PaymentMethod.RAZORPAY_TEST) {
@@ -221,8 +253,7 @@ public class OrderService {
                     "The payment may have started. Check its status before requesting cancellation.");
             }
         }
-        releaseStock(order, reason.name());
-        return toDetails(order);
+        releaseStock(order, reason);
     }
 
     private String cancellationRestriction(Order order) {
@@ -296,7 +327,7 @@ public class OrderService {
                 item.getId(), item.getProductId(), item.getName(), item.getImage(), item.getQuantity()), Collectors.toList())));
         return history.stream()
             .map(order -> new OrderDetails.Summary(order.getId(), order.getStatus(), order.getTotalAmount(),
-                order.getCreatedAt(), order.getDeliveryCity(), order.getDeliveryState(),
+                order.getCreatedAt(), order.getDeliveryCity(), order.getDeliveryState(), order.getShipmentLocation(),
                 products.getOrDefault(order.getId(), List.of())))
             .toList();
     }
@@ -319,7 +350,7 @@ public class OrderService {
             order.getStatus() == OrderStatus.PENDING_PAYMENT ? order.getPaymentLinkUrl() : null,
             order.getStatus() == OrderStatus.PENDING_PAYMENT && order.getPaymentMethod() == PaymentMethod.QR_SIMULATION
                 ? order.getPaymentLinkId() : null,
-            restriction == null, restriction, order.getCancellationReason());
+            restriction == null, restriction, order.getCancellationReason(), order.getShipmentLocation());
     }
 
     @Transactional(readOnly = true)

@@ -1,25 +1,24 @@
 
 package com.shopverse.user.dto;
 
-import com.shopverse.user.dto.AuthStatusResponse;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-
 public class AuthStatusResponse {
 
     private final boolean authenticated;
     private final Long id;
     private final String fullName;
     private final String email;
+    private final boolean admin;
 
     public AuthStatusResponse(
             boolean authenticated,
             Long id,
             String fullName,
-            String email) {
+            String email, boolean admin) {
         this.authenticated = authenticated;
         this.id = id;
         this.fullName = fullName;
         this.email = email;
+        this.admin = admin;
     }
 
     public boolean isAuthenticated() {
@@ -37,4 +36,6 @@ public class AuthStatusResponse {
     public String getEmail() {
         return email;
     }
+
+    public boolean isAdmin() { return admin; }
 }

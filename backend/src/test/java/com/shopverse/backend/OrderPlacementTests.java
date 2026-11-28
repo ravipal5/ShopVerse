@@ -14,6 +14,7 @@ import com.shopverse.product.repository.ProductRepository;
 import com.shopverse.user.entity.User;
 import com.shopverse.user.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.persistence.EntityManager;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,7 @@ class OrderPlacementTests {
     @Autowired private CartService carts;
     @Autowired private OrderRepository orders;
     @Autowired private InventoryRepository inventory;
+    @Autowired private EntityManager entityManager;
     @Autowired private ProductRepository products;
     @Autowired private UserRepository users;
     @Autowired private WebApplicationContext webContext;
@@ -535,7 +537,7 @@ class OrderPlacementTests {
     }
 
     @Test
-    void retryReturnsOriginalOrderAndOnlyDeductsStockOnce() {
+    void retryReturnsOriginalOrderAndOnlyDeductsStockOnce() throws Exception {
         var user = customer();
         var product = stockedProduct(3);
         var request = request(product.getId(), 2);
@@ -543,7 +545,11 @@ class OrderPlacementTests {
         var receipt = service.place(user.getEmail(), request);
         assertEquals(receipt, service.place(user.getEmail(), request));
         assertEquals(new BigDecimal("25.00"), receipt.totalAmount());
+        entityManager.flush();
+        entityManager.clear();
         assertEquals(1, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+        mvc.perform(get("/api/products/{id}", product.getId())).andExpect(status().isOk())
+            .andExpect(jsonPath("$.availableQuantity").value(1));
         var order = orders.findById(receipt.id()).orElseThrow();
         assertEquals(user.getId(), order.getUser().getId());
         assertEquals("Checkout test product", order.getItems().getFirst().getProductName());

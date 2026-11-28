@@ -51,6 +51,9 @@ public class Order {
     @Column(length = 100)
     private String deliveryState;
 
+    @Column(length = 160)
+    private String shipmentLocation;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 24)
     private PaymentMethod paymentMethod;
@@ -125,6 +128,8 @@ public class Order {
     public String getDeliveryPincode() { return deliveryPincode; }
     public String getDeliveryPhone() { return deliveryPhone; }
     public String getDeliveryState() { return deliveryState; }
+    public String getShipmentLocation() { return shipmentLocation; }
+    public void setShipmentLocation(String location) { shipmentLocation = location; }
 
     @PrePersist
     protected void onCreate() {

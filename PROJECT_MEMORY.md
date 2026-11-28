@@ -19,17 +19,24 @@ Deliver **ShopVerse: An AI-Powered E-Commerce Platform for Personalized Product 
 
 Product names and photos in the wishlist, cart, and order history open product details. Storefront and wishlist cards link directly to the product, and the rest of each My Orders row opens the order. Product details link back to the originating view and show product information, every available photo, similar products, and public customer reviews in that order. The presentation hides the internal product ID, supports cursor-following photo zoom, and lets customers adjust or remove their cart items on the page. Eligible customers can save or update a review.
 
+The admin-only dashboard covers customer details, changes and deletion, inventory, order fulfilment, registration and product category charts, and recent session activity. Account deletion disables sign-in and clears saved account data while retaining order records. Shipment location and status changes appear in customer order history. Local administrator provisioning uses the optional environment values documented in the README.
+
+Administrators can add regular customer accounts, publish catalog products, and edit existing listings, including price, stock, description, category, color, and photo URLs.
+
+Checkout deducts each ordered quantity from PostgreSQL inventory. Pending online orders hold stock, eligible cancellations and expired payments release it, and repeated checkout requests do not deduct it again. Catalog, product detail, and recommendation requests fetch fresh stock when loaded.
+
 ## Verification
 
-- **Checkpoint checks.** Frontend lint and production build passed. All 20 backend tests passed against local PostgreSQL.
+- **Checkpoint checks.** Frontend lint and production build passed. All 23 backend tests passed against local PostgreSQL, including admin authorization, account and product creation, product updates, shipment updates, and stock restoration on cancellation.
 - **Browser checks.** Verified the 183-product storefront, cart quantity limits, OTP popup and contact update session continuity, address selection and live PIN lookup, invoice preview and download, card expiry validation, and the account cart and wishlist flow. Two signed-in cart units and three guest units merged into five and remained visible in a fresh browser. Added, restored, and removed wishlist items using a temporary account.
+- **Admin browser checks.** Verified hover-expanded navigation, interactive charts, customer and order controls, mobile layout, and administrator sign-in against the running local backend.
 - **QR checks.** Verified the demo approval interface in a phone-sized browser and cancellation with stock restoration through the live Wi-Fi endpoint. Physical phone testing and hosted Razorpay Test Mode with provider credentials remain pending.
 - **Publishing.** The GitHub history is the source of truth for the latest published commit. This checkpoint covers the storefront, recommendations, account carts, wishlist, order handling, and demo payments in the current repository.
 
 ## Remaining work
 
 1. **Catalog and feedback.** Add more correctly matched photos and verified specifications where missing. Collect genuine product feedback and label synthetic fixtures.
-2. **Customer operations.** Add order pagination, an admin panel to manage shipment status and shipment location, order and recommendation notifications, and provider-managed saved payment methods.
+2. **Customer operations.** Add order pagination, shipment event history, order and recommendation notifications, and provider-managed saved payment methods.
 3. **Payment and contact providers.** Validate hosted Razorpay success, failure, and signed webhooks over HTTPS. Prepare live reconciliation and refunds. Configure Resend and Twilio and verify delivery. Implement recorded GST or fees only when checkout has the applicable rates, amounts, and order snapshots.
 4. **Research.** Collect consented or appropriately anonymized interaction data and record its provenance. Define train, validation, and test periods, compare more rankers, and report Precision@K, Recall@K, NDCG@K, coverage, diversity, and latency.
 5. **Deployment.** Add durable schema migrations, role-specific authorization for catalog writes, CI, and isolated integration infrastructure. Verify accessibility, performance, production session settings, and secrets management.

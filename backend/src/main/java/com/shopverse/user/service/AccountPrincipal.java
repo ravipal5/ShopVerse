@@ -9,7 +9,10 @@ public final class AccountPrincipal extends User {
     private final String credentialStamp;
 
     public AccountPrincipal(com.shopverse.user.entity.User account) {
-        super(account.getEmail(), account.getPasswordHash(), List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        super(account.getEmail(), account.getPasswordHash(), !account.isAccountDeleted(), true, true, true,
+            account.isAdministrator()
+                ? List.of(new SimpleGrantedAuthority("ROLE_USER"), new SimpleGrantedAuthority("ROLE_ADMIN"))
+                : List.of(new SimpleGrantedAuthority("ROLE_USER")));
         accountId = account.getId();
         credentialStamp = account.getCredentialStamp();
     }
