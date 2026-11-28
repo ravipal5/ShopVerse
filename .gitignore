@@ -47,3 +47,6 @@ logs/
 *.dump
 *.backup
 *.sql.gz
+
+# Local project handoff
+/PROJECT_MEMORY.md
