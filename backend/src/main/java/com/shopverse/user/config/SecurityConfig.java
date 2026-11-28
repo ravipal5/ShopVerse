@@ -1,17 +1,31 @@
 
 package com.shopverse.user.config;
 
+import com.shopverse.order.controller.RazorpayWebhookController;
+import com.shopverse.order.controller.QrPaymentController;
+import com.shopverse.user.repository.UserRepository;
+import com.shopverse.user.service.AccountPrincipal;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -54,20 +68,46 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+            HttpSecurity http, UserRepository users) throws Exception {
 
+        var razorpayWebhook = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, RazorpayWebhookController.PATH);
+        var qrDecision = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, QrPaymentController.PATH);
         http
+            .addFilterBefore(new OncePerRequestFilter() {
+                @Override
+                protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                        FilterChain chain) throws ServletException, IOException {
+                    var authentication = SecurityContextHolder.getContext().getAuthentication();
+                    if (authentication != null && authentication.isAuthenticated()
+                            && !(authentication instanceof AnonymousAuthenticationToken)
+                            && (!(authentication.getPrincipal() instanceof AccountPrincipal principal)
+                                || !users.existsByIdAndEmailAndCredentialStamp(principal.accountId(),
+                                    principal.getUsername(), principal.credentialStamp()))) {
+                        SecurityContextHolder.clearContext();
+                        var session = request.getSession(false);
+                        if (session != null) session.invalidate();
+                    }
+                    chain.doFilter(request, response);
+                }
+            }, AuthorizationFilter.class)
             .cors(cors -> cors.configurationSource(
                     corsConfigurationSource()
             ))
             .csrf(csrf -> csrf
+                .ignoringRequestMatchers(razorpayWebhook, qrDecision)
                 .csrfTokenRepository(
                     CookieCsrfTokenRepository.withHttpOnlyFalse()
                 )
             )
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers(razorpayWebhook, qrDecision).permitAll()
+                .requestMatchers(HttpMethod.GET, QrPaymentController.PATH).permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/products/*/reviews", "/api/products/*/related",
+                    "/api/products/*/availability").permitAll()
                 .requestMatchers(
                     "/api/health",
+                    "/api/recommendations",
                     "/api/products",
                     "/api/products/*",
                     "/api/auth/**",

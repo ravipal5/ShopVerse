@@ -2,6 +2,7 @@
 package com.shopverse.order.entity;
 
 import com.shopverse.user.entity.User;
+import com.shopverse.order.dto.PlaceOrderRequest.PaymentMethod;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
@@ -44,6 +45,48 @@ public class Order {
     @Column(length = 6)
     private String deliveryPincode;
 
+    @Column(length = 20)
+    private String deliveryPhone;
+
+    @Column(length = 100)
+    private String deliveryState;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 24)
+    private PaymentMethod paymentMethod;
+
+    @Column(length = 64, unique = true)
+    private String paymentLinkId;
+
+    @Column(length = 300)
+    private String paymentLinkUrl;
+
+    @Column(length = 60)
+    private String cancellationReason;
+
+    public String getCancellationReason() { return cancellationReason; }
+
+    public void cancel(String reason) {
+        this.cancellationReason = reason;
+        this.status = OrderStatus.CANCELLED;
+    }
+
+    public String getPaymentLinkId() { return paymentLinkId; }
+    public String getPaymentLinkUrl() { return paymentLinkUrl; }
+
+    public void setPaymentLink(String id, String url) {
+        this.paymentLinkId = id;
+        this.paymentLinkUrl = url;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod == null ? PaymentMethod.CASH_ON_DELIVERY : paymentMethod;
+    }
+
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
+
     @OneToMany(
         mappedBy = "order",
         cascade = CascadeType.ALL,
@@ -70,6 +113,18 @@ public class Order {
         this.deliveryCity = city;
         this.deliveryPincode = pincode;
     }
+
+    public void setDeliveryContact(String phone, String state) {
+        this.deliveryPhone = phone;
+        this.deliveryState = state;
+    }
+
+    public String getDeliveryName() { return deliveryName; }
+    public String getDeliveryAddress() { return deliveryAddress; }
+    public String getDeliveryCity() { return deliveryCity; }
+    public String getDeliveryPincode() { return deliveryPincode; }
+    public String getDeliveryPhone() { return deliveryPhone; }
+    public String getDeliveryState() { return deliveryState; }
 
     @PrePersist
     protected void onCreate() {

@@ -1,219 +1,122 @@
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import OtpDialog, { type OtpChallenge } from "../components/OtpDialog";
+import { AccountEmailInput, MobileNumberInput } from "../components/ContactInputs";
+import { securityButton, securityInput } from "../components/SecurityFields";
+import { useAuth } from "../context/AuthContext";
+import { updateAccountData } from "../services/orderService";
 
-import { useState } from "react";
-import { Link } from "react-router-dom";
+export default function Register() {
+  const { refreshUser } = useAuth();
+  const navigate = useNavigate();
+  const [created, setCreated] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [challenge, setChallenge] = useState<OtpChallenge>();
 
-function Register() {
-  const [message, setMessage] = useState("");
-const [isError, setIsError] = useState(false);
-const [isLoading, setIsLoading] = useState(false);
-
- 
-async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-  event.preventDefault();
-
-  const form = event.currentTarget;
-  const formData = new FormData(form);
-
-  const fullName = (formData.get("fullName") as string).trim();
-  const email = (formData.get("email") as string).trim();
-  const password = formData.get("password") as string;
-  const confirmPassword = formData.get("confirmPassword") as string;
-
-  if (password !== confirmPassword) {
-    setIsError(true);
-    setMessage("Passwords do not match.");
-    return;
+  async function signUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || created) return;
+    const data = new FormData(event.currentTarget);
+    const fullName = String(data.get("fullName") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim();
+    const mobile = String(data.get("mobile") ?? "").trim();
+    const password = String(data.get("password") ?? "");
+    if (password !== data.get("confirmation")) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    let registered = false;
+    try {
+      await updateAccountData("/api/auth/register", "POST", { fullName, email, password });
+      registered = true;
+      setCreated(true);
+      if (mobile) {
+        await updateAccountData("/api/auth/login", "POST", { email, password });
+        const result = await updateAccountData<OtpChallenge>(
+          "/api/account/security/mobile/request", "POST", { mobile }
+        );
+        setChallenge(result);
+      }
+    } catch (cause) {
+      if (registered) {
+        setError("Your account was created. Mobile verification could not start. You can verify it later in Profile settings.");
+      } else {
+        setError(cause instanceof Error ? cause.message : "Unable to create your account.");
+      }
+    } finally {
+      if (registered && mobile) await refreshUser();
+      setBusy(false);
+    }
   }
 
-  setIsLoading(true);
-  setIsError(false);
-  setMessage("");
-
-  try {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL;
-    const csrfResponse = await fetch(`${baseUrl}/api/auth/csrf`, {
-      credentials: "include",
-    });
-
-    if (!csrfResponse.ok) {
-      throw new Error("Unable to initialize secure registration. Please retry.");
+  async function verifyMobile(values: Record<string, FormDataEntryValue>) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await updateAccountData<void>("/api/account/security/mobile/confirm", "POST", { challengeId: challenge?.challengeId, code: values.code });
+      await refreshUser();
+      navigate("/", { replace: true });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to verify your mobile.");
+    } finally {
+      setBusy(false);
     }
-
-    const { token }: { token: string } = await csrfResponse.json();
-    const response = await fetch(
-      `${baseUrl}/api/auth/register`,
-      {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          "X-XSRF-TOKEN": token,
-        },
-        body: JSON.stringify({
-          fullName,
-          email,
-          password,
-        }),
-      }
-    );
-
-    if (!response.ok) {
-      if (response.status === 403) {
-        throw new Error("Security verification failed. Please retry registration.");
-      }
-      const data = await response.json().catch(() => null);
-      throw new Error(
-        data?.message || "Registration failed. Please try again."
-      );
-    }
-
-    setIsError(false);
-    setMessage("Account created successfully! You can now sign in.");
-    form.reset();
-  } catch (error) {
-    setIsError(true);
-
-    if (error instanceof TypeError) {
-      setMessage("Cannot connect to the server. Check that the backend is running.");
-    } else {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong. Please try again."
-      );
-    }
-  } finally {
-    setIsLoading(false);
   }
-}
-
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-12">
-      <div className="mx-auto max-w-md rounded-2xl bg-white p-8 shadow-lg">
-        <Link to="/" className="text-2xl font-bold text-blue-700">
-          ShopVerse
-        </Link>
-
-        <h1 className="mt-6 text-3xl font-bold text-slate-900">
-          Create account
-        </h1>
-
-        <p className="mt-2 text-slate-600">
-          Join ShopVerse to continue shopping.
-        </p>
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-          <div>
-            <label
-              htmlFor="fullName"
-              className="mb-2 block font-medium text-slate-700"
-            >
-              Full name
-            </label>
-            <input
-              id="fullName"
-              name="fullName"
-              type="text"
-              required
-              autoComplete="name"
-              placeholder="Enter your full name"
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600"
-            />
+    <main className="min-h-screen bg-[#f8f8f3] px-4 py-10">
+      <section className="mx-auto max-w-md rounded-2xl border border-[#deded5] bg-white p-5 sm:p-8">
+        <Link to="/" className="text-lg font-bold text-[#12342b]">ShopVerse</Link>
+        <h1 className="mt-4 text-2xl font-bold text-[#12342b]">Create account</h1>
+        {created ? (
+          <div className="mt-4 space-y-3">
+            <p role="status" className="font-medium text-[#17463a]">Your account was created.</p>
+            {error && !challenge && <p role="status" className="text-sm text-slate-700">{error}</p>}
+            <div className="flex flex-wrap gap-3">
+              <Link to="/" className="inline-flex min-h-11 items-center rounded-lg bg-[#17463a] px-4 text-sm font-semibold text-white">Continue shopping</Link>
+              <Link to="/login" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#17463a]">Go to sign in</Link>
+            </div>
           </div>
-
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-2 block font-medium text-slate-700"
-            >
-              Email address
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="you@example.com"
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-2 block font-medium text-slate-700"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-              placeholder="At least 8 characters"
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="confirmPassword"
-              className="mb-2 block font-medium text-slate-700"
-            >
-              Confirm password
-            </label>
-            <input
-              id="confirmPassword"
-              name="confirmPassword"
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-              placeholder="Re-enter your password"
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600"
-            />
-          </div>
-
-         
-<button
-  type="submit"
-  disabled={isLoading}
-  className="w-full rounded-lg bg-blue-700 py-3 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
->
-  {isLoading ? "Creating Account..." : "Create Account"}
-</button>
-
-        </form>
-
-       
-{message && (
-  <p
-    role="status"
-    className={`mt-4 text-sm ${
-      isError ? "text-red-600" : "text-green-700"
-    }`}
-  >
-    {message}
-  </p>
-)}
-
-
-        <p className="mt-6 text-center text-slate-600">
-          Already have an account?{" "}
-          <Link
-            to="/login"
-            className="font-semibold text-blue-700 hover:underline"
-          >
-            Sign in
-          </Link>
-        </p>
-      </div>
-    </div>
+        ) : (
+          <>
+            <form onSubmit={signUp} className="mt-4 space-y-3">
+              <label className="block text-sm font-medium">Full name
+                <input name="fullName" required maxLength={100} autoComplete="name" className={securityInput} />
+              </label>
+              <label className="block text-sm font-medium">Email address
+                <AccountEmailInput name="email" required />
+              </label>
+              <label className="block text-sm font-medium">Mobile number <span className="font-normal text-slate-600">(optional)</span>
+                <MobileNumberInput required={false} />
+              </label>
+              <label className="block text-sm font-medium">Password
+                <input name="password" type="password" required minLength={8} maxLength={72}
+                  autoComplete="new-password" className={securityInput} />
+              </label>
+              <label className="block text-sm font-medium">Confirm password
+                <input name="confirmation" type="password" required minLength={8} maxLength={72}
+                  autoComplete="new-password" className={securityInput} />
+              </label>
+              <button type="submit" disabled={busy} className={securityButton}>{busy ? "Creating account…" : "Create account"}</button>
+              {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+            </form>
+            <p className="mt-4 text-sm text-slate-600">Already have an account?{" "}
+              <Link to="/login" className="font-semibold text-[#17463a] underline">Sign in</Link>
+            </p>
+          </>
+        )}
+        {challenge && <OtpDialog demoCode={challenge.demoCode} title="Verify your mobile number"
+          description="Enter the six-digit SMS code to link this number to your new ShopVerse account."
+          submitLabel="Verify mobile" busy={busy} error={error} onSubmit={verifyMobile}
+          onClose={() => {
+            setChallenge(undefined);
+            setError("You can verify your mobile later in Profile settings.");
+          }} />}
+      </section>
+    </main>
   );
 }
-
-export default Register;

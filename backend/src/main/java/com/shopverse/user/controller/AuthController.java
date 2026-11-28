@@ -2,6 +2,7 @@
 package com.shopverse.user.controller;
 
 import com.shopverse.user.dto.AuthStatusResponse;
+import com.shopverse.user.dto.ContactRules;
 import com.shopverse.user.dto.LoginRequest;
 import com.shopverse.user.dto.LoginResponse;
 import com.shopverse.user.dto.RegisterRequest;
@@ -9,10 +10,16 @@ import com.shopverse.user.dto.RegisterResponse;
 import com.shopverse.user.entity.User;
 import com.shopverse.user.repository.UserRepository;
 import com.shopverse.user.service.UserService;
+import com.shopverse.user.service.AccountPrincipal;
+import com.shopverse.user.service.AccountSecurityService;
+import com.shopverse.user.service.AccountSecurityService.Challenge;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,9 +33,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -37,17 +47,20 @@ public class AuthController {
     private final UserService userService;
     private final UserRepository userRepository;
     private final AuthenticationManager authenticationManager;
+    private final AccountSecurityService accountSecurity;
 
-    private final SecurityContextRepository securityContextRepository =
+    private static final SecurityContextRepository SECURITY_CONTEXT_REPOSITORY =
             new HttpSessionSecurityContextRepository();
 
     public AuthController(
             UserService userService,
             UserRepository userRepository,
-            AuthenticationManager authenticationManager) {
+            AuthenticationManager authenticationManager,
+            AccountSecurityService accountSecurity) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.authenticationManager = authenticationManager;
+        this.accountSecurity = accountSecurity;
     }
 
     @PostMapping("/register")
@@ -90,34 +103,7 @@ public class AuthController {
                             )
                     );
 
-            // Prevent reuse of an existing session ID after login.
-            if (httpRequest.getSession(false) != null) {
-                httpRequest.changeSessionId();
-            } else {
-                httpRequest.getSession(true);
-            }
-
-            SecurityContext context =
-                    SecurityContextHolder.createEmptyContext();
-
-            context.setAuthentication(authentication);
-            SecurityContextHolder.setContext(context);
-
-            securityContextRepository.saveContext(
-                    context, httpRequest, httpResponse);
-
-            User user = userRepository.findByEmailIgnoreCase(email)
-                    .orElseThrow(() ->
-                            new IllegalStateException(
-                                    "Authenticated user was not found"));
-
-            LoginResponse response = new LoginResponse(
-                    user.getId(),
-                    user.getFullName(),
-                    user.getEmail()
-            );
-
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(openSession(authentication, httpRequest, httpResponse));
 
         } catch (BadCredentialsException exception) {
             SecurityContextHolder.clearContext();
@@ -126,6 +112,51 @@ public class AuthController {
                     .body(Map.of("message", "Invalid email or password"));
         }
     }
+
+    @PostMapping("/mobile-login/request")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Challenge requestMobileLogin(@Valid @RequestBody MobileLoginRequest request) {
+        return accountSecurity.requestMobileLogin(ContactRules.indianNumber(request.mobile()));
+    }
+
+    @PostMapping("/mobile-login/confirm")
+    public LoginResponse confirmMobileLogin(@Valid @RequestBody MobileLoginConfirmation confirmation,
+            HttpServletRequest request, HttpServletResponse response) {
+        var principal = accountSecurity.confirmMobileLogin(confirmation.challengeId(), confirmation.code());
+        principal.eraseCredentials();
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
+        return openSession(authentication, request, response);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<org.springframework.http.ProblemDetail> mobileLoginError(ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(exception.getBody());
+    }
+
+    private LoginResponse openSession(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+        var principal = (AccountPrincipal) authentication.getPrincipal();
+        User user = userRepository.findById(principal.accountId())
+            .filter(account -> Objects.equals(account.getCredentialStamp(), principal.credentialStamp())
+                && account.getEmail().equals(principal.getUsername()))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        saveSession(authentication, request, response);
+        return new LoginResponse(user.getId(), user.getFullName(), user.getEmail());
+    }
+
+    static void saveSession(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+        if (request.getSession(false) == null) request.getSession(true);
+        else request.changeSessionId();
+
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        SECURITY_CONTEXT_REPOSITORY.saveContext(context, request, response);
+    }
+
+    public record MobileLoginRequest(@NotBlank
+        @Pattern(regexp = ContactRules.MOBILE, message = ContactRules.MOBILE_MESSAGE) String mobile) {}
+    public record MobileLoginConfirmation(
+        @NotNull UUID challengeId, @NotBlank @Pattern(regexp = "[0-9]{6}") String code) {}
 
 
 @GetMapping("/me")

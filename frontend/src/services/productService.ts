@@ -7,9 +7,62 @@ export interface Product {
   name: string;
   category: string;
   price: number;
-  originalPrice: number;
-  rating: number;
-  image: string;
+  originalPrice: number | null;
+  rating: number | null;
+  image: string | null;
+  description?: string | null;
+  color?: string | null;
+  galleryImages?: string[];
+  availableQuantity: number;
+}
+
+export const isSingleUnitProduct = (product: Product) => product.price > 50_000;
+
+export const maxProductQuantity = (product: Product) =>
+  Math.min(isSingleUnitProduct(product) ? 1 : 5, Math.max(0, product.availableQuantity));
+
+export function productStockLabel(quantity: number) {
+  if (quantity === 0) return "Out of stock";
+  if (quantity < 5) return `Only ${quantity} left`;
+  return "";
+}
+
+export interface RecommendationResult {
+  personalized: boolean;
+  products: Product[];
+}
+
+const pendingInteractions = new Set<Promise<void>>();
+
+export function recordProductInteraction(productId: number, type: "PRODUCT_VIEW" | "CART_ADD") {
+  const send = async () => {
+    const signal = AbortSignal.timeout(2500);
+    const csrf = await fetch(`${API_BASE_URL}/api/auth/csrf`, { credentials: "include", signal });
+    if (!csrf.ok) return;
+    const { token } = await csrf.json();
+    await fetch(`${API_BASE_URL}/api/product-interactions`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": token },
+      body: JSON.stringify({ productId, type }),
+      signal,
+    });
+  };
+  const pending = send().catch(() => {
+    // Tracking failures should never interrupt shopping.
+  });
+  pendingInteractions.add(pending);
+  void pending.then(() => pendingInteractions.delete(pending));
+}
+
+export async function getRecommendations(signal: AbortSignal): Promise<RecommendationResult> {
+  await Promise.all(pendingInteractions);
+  const response = await fetch(`${API_BASE_URL}/api/recommendations`, {
+    credentials: "include",
+    signal,
+  });
+  if (!response.ok) throw new Error("Failed to load recommendations");
+  return response.json();
 }
 
 export async function getProducts(): Promise<Product[]> {
@@ -22,8 +75,8 @@ export async function getProducts(): Promise<Product[]> {
   return response.json() as Promise<Product[]>;
 }
 
-export async function getProductById(id: number): Promise<Product> {
-  const response = await fetch(`${API_BASE_URL}/api/products/${id}`);
+export async function getProductById(id: number, signal?: AbortSignal): Promise<Product> {
+  const response = await fetch(`${API_BASE_URL}/api/products/${id}`, { signal });
 
   if (!response.ok) {
     if (response.status === 404) {
@@ -34,4 +87,41 @@ export async function getProductById(id: number): Promise<Product> {
   }
 
   return response.json() as Promise<Product>;
+}
+
+export interface ProductReview {
+  id: number;
+  name: string;
+  rating: number;
+  comment: string;
+  updatedAt: string;
+}
+
+export interface ProductReviewFeed {
+  total: number;
+  average: number | null;
+  canReview: boolean;
+  reviews: ProductReview[];
+}
+
+export async function getProductDetailData<T>(id: number, section: "related" | "reviews" | "availability",
+    signal: AbortSignal): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}/api/products/${id}/${section}`, {
+    credentials: "include", cache: "no-store", signal,
+  });
+  if (!response.ok) throw new Error(`Unable to load product ${section}.`);
+  return response.json();
+}
+
+export async function saveProductReview(id: number, rating: number, comment: string) {
+  const csrf = await fetch(`${API_BASE_URL}/api/auth/csrf`, { credentials: "include" });
+  if (!csrf.ok) throw new Error("Unable to initialize your review. Please try again.");
+  const { token } = await csrf.json();
+  const response = await fetch(`${API_BASE_URL}/api/products/${id}/reviews`, {
+    method: "PUT", credentials: "include",
+    headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": token },
+    body: JSON.stringify({ rating, comment }),
+  });
+  if (response.status === 403) throw new Error("Sign in with the account that ordered this product to review it.");
+  if (!response.ok) throw new Error("Unable to save your review. Please try again.");
 }

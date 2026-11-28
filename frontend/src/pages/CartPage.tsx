@@ -1,9 +1,10 @@
 
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
+import { isSingleUnitProduct, maxProductQuantity, productStockLabel } from "../services/productService";
 
 function CartPage() {
-  const { cart, updateQuantity, removeFromCart } = useCart();
+  const { cart, pendingOrderId, cartLoading, cartUnavailable, updateQuantity, removeFromCart } = useCart();
 
   const cartTotal = cart.reduce(
     (total, item) => total + item.product.price * item.quantity,
@@ -25,7 +26,13 @@ function CartPage() {
         </Link>
       </div>
 
-      {cart.length === 0 ? (
+      {pendingOrderId != null && <p className="mb-5 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
+        Items with payment pending stay in the cart. <Link to={`/orders/${pendingOrderId}`} className="font-semibold underline">View pending order</Link>
+      </p>}
+
+      {cartLoading || cartUnavailable ? (
+        <p role="status">{cartLoading ? "Loading your saved cart…" : "Your saved cart is temporarily unavailable."}</p>
+      ) : cart.length === 0 ? (
         <section className="rounded-xl border border-slate-200 bg-white p-10 text-center">
           <h2 className="text-xl font-semibold text-slate-900">
             Your cart is empty
@@ -50,7 +57,7 @@ function CartPage() {
                   className="flex flex-wrap items-center gap-4 py-5"
                 >
                   <img
-                    src={item.product.image}
+                    src={item.product.image ?? undefined}
                     alt={item.product.name}
                     className="h-24 w-24 rounded-lg object-cover"
                   />
@@ -83,12 +90,17 @@ function CartPage() {
                         onClick={() =>
                           updateQuantity(item.product.id, 1)
                         }
-                        className="rounded border px-3 py-1"
+                        disabled={item.quantity >= maxProductQuantity(item.product)}
+                        className="rounded border px-3 py-1 disabled:opacity-40"
                         aria-label={`Increase ${item.product.name} quantity`}
                       >
                         +
                       </button>
                     </div>
+                    {productStockLabel(item.product.availableQuantity) && (
+                      <p className="mt-1 text-xs text-amber-900">{productStockLabel(item.product.availableQuantity)}</p>
+                    )}
+                    {isSingleUnitProduct(item.product) && <p className="mt-1 text-xs text-slate-600">Limit one per order</p>}
                   </div>
 
                   <div className="text-right">
@@ -130,14 +142,18 @@ function CartPage() {
               </span>
             </div>
 
-            
-<Link
-  to="/checkout"
-  className="mt-6 block w-full rounded-lg bg-blue-900 px-4 py-3 text-center font-semibold text-white hover:bg-blue-800"
->
-  Proceed to Checkout
-</Link>
-
+            <Link
+              to="/checkout"
+              className="mt-6 block w-full rounded-lg bg-blue-900 px-4 py-3 text-center font-semibold text-white hover:bg-blue-800"
+            >
+              Proceed to Checkout
+            </Link>
+            <Link
+              to="/"
+              className="mt-3 block w-full rounded-lg border border-slate-300 px-4 py-3 text-center font-semibold text-blue-900 hover:bg-slate-50"
+            >
+              Continue shopping
+            </Link>
           </aside>
         </div>
       )}

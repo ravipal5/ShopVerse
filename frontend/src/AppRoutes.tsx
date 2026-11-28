@@ -1,5 +1,5 @@
 
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import App from "./App";
 import ProductDetails from "./pages/ProductDetails";
 import CartPage from "./pages/CartPage";
@@ -9,26 +9,43 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
+import OrdersPage from "./pages/OrdersPage";
+import AccountPage from "./pages/AccountPage";
+import ForgotPassword from "./pages/ForgotPassword";
+import FloatingCart from "./components/FloatingCart";
+import QrApprovalPage from "./pages/QrApprovalPage";
+import { WishlistProvider } from "./context/WishlistContext";
 
 function AppRoutes() {
   return (
     <BrowserRouter>
      <AuthProvider>
       <CartProvider>
+       <WishlistProvider>
         <Routes>
           <Route path="/" element={<App />} />
+          <Route path="/products" element={<Navigate to="/" replace />} />
           <Route
             path="/products/:productId"
             element={<ProductDetails />}
           />
           <Route path="/cart" element={<CartPage />} />
-          
+
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/qr-payment" element={<QrApprovalPage />} />
           <Route element={<ProtectedRoute />}>
               <Route path="/checkout" element={<CheckoutPage />} />
+              <Route path="/orders" element={<OrdersPage />} />
+              <Route path="/orders/:orderId" element={<OrdersPage />} />
+              <Route path="/orders/:orderId/invoice" element={<Navigate to=".." relative="path" replace />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/account/:section" element={<AccountPage />} />
             </Route>
         </Routes>
+        <FloatingCart />
+       </WishlistProvider>
       </CartProvider>
       </AuthProvider>
     </BrowserRouter>

@@ -49,6 +49,9 @@ public ResponseEntity<Product> updateProduct(
                 existingProduct.setOriginalPrice(updatedProduct.getOriginalPrice());
                 existingProduct.setRating(updatedProduct.getRating());
                 existingProduct.setImage(updatedProduct.getImage());
+                    existingProduct.setDescription(updatedProduct.getDescription());
+                    existingProduct.setColor(updatedProduct.getColor());
+                    existingProduct.setGalleryImages(updatedProduct.getGalleryImages());
 
                 Product savedProduct = productRepository.save(existingProduct);
                 return ResponseEntity.ok(savedProduct);

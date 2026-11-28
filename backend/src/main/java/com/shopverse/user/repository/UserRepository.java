@@ -14,6 +14,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findForUpdateByEmailIgnoreCase(String email);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<User> findForUpdateByMobile(String mobile);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<User> findForUpdateById(Long id);
 
     boolean existsByEmailIgnoreCase(String email);
+    boolean existsByMobile(String mobile);
+    boolean existsByIdAndEmailAndCredentialStamp(Long id, String email, String credentialStamp);
 }

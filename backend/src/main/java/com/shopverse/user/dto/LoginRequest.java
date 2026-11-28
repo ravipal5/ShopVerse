@@ -3,12 +3,14 @@ package com.shopverse.user.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public class LoginRequest {
 
     @NotBlank(message = "Email is required")
     @Email(message = "Please provide a valid email address")
+    @Pattern(regexp = ContactRules.EMAIL, message = ContactRules.EMAIL_MESSAGE)
     @Size(max = 255, message = "Email cannot exceed 255 characters")
     private String email;
 

@@ -35,11 +35,43 @@ public class User {
     @Column(nullable = false, length = 255)
     private String email;
 
+    @Column(length = 16, unique = true)
+    private String mobile;
+
+    @Column(length = 36)
+    private String credentialStamp;
+
+    public String getMobile() { return mobile; }
+    public void setMobile(String mobile) { this.mobile = mobile; }
+    public String getCredentialStamp() { return credentialStamp; }
+    public void rotateCredentialStamp() { credentialStamp = java.util.UUID.randomUUID().toString(); }
+
     @Column(nullable = false)
     private String passwordHash;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    private Boolean orderNotifications;
+    private Boolean recommendationNotifications;
+
+    @Column(length = 24)
+    private String preferredPaymentMethod;
+
+    public boolean isOrderNotifications() { return orderNotifications == null || orderNotifications; }
+    public boolean isRecommendationNotifications() { return Boolean.TRUE.equals(recommendationNotifications); }
+    public String getPreferredPaymentMethod() {
+        return preferredPaymentMethod == null ? "CASH_ON_DELIVERY" : preferredPaymentMethod;
+    }
+
+    public void setNotificationPreferences(boolean orders, boolean recommendations) {
+        orderNotifications = orders;
+        recommendationNotifications = recommendations;
+    }
+
+    public void setPreferredPaymentMethod(String method) {
+        preferredPaymentMethod = method;
+    }
 
     public User() {
     }

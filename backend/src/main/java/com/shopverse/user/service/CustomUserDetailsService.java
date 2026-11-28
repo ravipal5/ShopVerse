@@ -26,10 +26,6 @@ public class CustomUserDetailsService implements UserDetailsService {
                         "User not found"
                 ));
 
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getEmail())
-                .password(user.getPasswordHash())
-                .roles("USER")
-                .build();
+        return new AccountPrincipal(user);
     }
 }

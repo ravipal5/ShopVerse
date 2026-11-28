@@ -1,0 +1,32 @@
+const paths = {
+  heart: "M20.6 5.9a5 5 0 0 0-7.1 0L12 7.4l-1.5-1.5a5 5 0 0 0-7.1 7.1l8.6 8.2 8.6-8.2a5 5 0 0 0 0-7.1Z",
+  cart: "M3 4h2l2 11h12l2-8H6m3 13h.01M18 20h.01",
+  search: "m21 21-4.5-4.5M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15Z",
+  user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-14a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+  orders: "M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6",
+  logout: "M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7",
+  previous: "m15 18-6-6 6-6",
+  next: "m9 18 6-6-6-6",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  zoomIn: "m21 21-4.5-4.5M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15ZM7 10.5h7m-3.5-3.5v7",
+  zoomOut: "m21 21-4.5-4.5M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15ZM7 10.5h7",
+  chevron: "m6 9 6 6 6-6",
+  settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1",
+  pin: "M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  card: "M3 6h18v12H3zM3 10h18m-14 4h4",
+  bell: "M18 8a6 6 0 0 0-12 0c0 6-2 8-2 8h16s-2-2-2-8Zm-8 12a2 2 0 0 0 4 0",
+  pause: "M9 5v14m6-14v14",
+  play: "m8 5 12 7-12 7Z",
+  bag: "M5 8h14l1 13H4L5 8Zm4 1V6a3 3 0 1 1 6 0v3",
+  trash: "M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5",
+};
+
+export default function Icon({ name, className = "size-5" }: { name: keyof typeof paths; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+      strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d={paths[name]} />
+    </svg>
+  );
+}

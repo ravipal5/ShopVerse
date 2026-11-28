@@ -1,0 +1,18 @@
+-- Existing PostgreSQL installations need the new enum value in their check constraint.
+DO $account_security_schema$
+BEGIN
+    PERFORM pg_advisory_xact_lock(102982418);
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'account_otps'::regclass
+          AND conname = 'account_otps_purpose_check'
+          AND pg_get_constraintdef(oid) LIKE '%MOBILE_LOGIN%'
+    ) THEN
+        ALTER TABLE account_otps DROP CONSTRAINT IF EXISTS account_otps_purpose_check;
+        ALTER TABLE account_otps ADD CONSTRAINT account_otps_purpose_check
+            CHECK (purpose IN ('EMAIL_CHANGE', 'MOBILE_CHANGE', 'PASSWORD_RESET', 'MOBILE_LOGIN'));
+    END IF;
+END
+$account_security_schema$;
+^^^

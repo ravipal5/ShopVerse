@@ -19,7 +19,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   refreshUser: () => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (options?: { toStorefront?: boolean }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -103,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async ({ toStorefront = false }: { toStorefront?: boolean } = {}) => {
     const csrfResponse = await fetch(`${API_BASE_URL}/api/auth/csrf`, {
       credentials: "include",
     });
@@ -126,7 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error("Logout failed. Please try again.");
     }
 
-    setUser(null);
+    if (toStorefront) window.location.replace("/");
+    else setUser(null);
   }, []);
 
   return (

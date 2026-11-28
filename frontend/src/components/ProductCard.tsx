@@ -1,92 +1,78 @@
-
-import type { Product } from "../services/productService";
-import { Link } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { isSingleUnitProduct, maxProductQuantity, productStockLabel, type Product } from "../services/productService";
+import Icon from "./Icon";
+import ProductCardImages from "./ProductCardImages";
+import PremiumCartActions from "./PremiumCartActions";
+import WishlistButton from "./WishlistButton";
 
 interface ProductCardProps {
   product: Product;
   onAddToCart: (product: Product) => void;
   quantity: number;
   onUpdateQuantity: (productId: number, change: number) => void;
+  section?: "catalog" | "recommended" | "related" | "wishlist";
 }
 
-function ProductCard({
-  product,
-  onAddToCart,
-  quantity,
-  onUpdateQuantity,
-}: ProductCardProps) {
+export default function ProductCard({ product, onAddToCart, quantity, onUpdateQuantity,
+    section = "catalog" }: ProductCardProps) {
+  const location = useLocation();
+  const detailsLink = useRef<HTMLAnchorElement>(null);
+  const id = section === "catalog" ? `product-${product.id}` : `${section}-${product.id}`;
+  const max = maxProductQuantity(product);
+  const stockLabel = productStockLabel(product.availableQuantity);
+  const returnTo = `${location.pathname}${location.search}#${id}`;
+  const previousReturnTo = (location.state as { returnTo?: string } | null)?.returnTo;
+
+  useEffect(() => {
+    if (location.hash !== `#${id}` || !detailsLink.current) return;
+    detailsLink.current.closest("article")?.scrollIntoView({ block: "center" });
+    detailsLink.current.focus({ preventScroll: true });
+  }, [id, location.hash]);
+
   return (
-    <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-      <img
-        src={product.image}
-        alt={product.name}
-        className="h-48 w-full object-cover"
-      />
-
-      <div className="p-4">
-        <p className="text-sm text-slate-500">{product.category}</p>
-
-        <h3 className="mt-1 text-lg font-semibold text-slate-900">
-          {product.name}
-        </h3>
-
-        <p className="mt-2 text-sm text-amber-600">
-          ★ {product.rating} / 5
-        </p>
-
-        <div className="mt-3 flex items-center gap-2">
-          <span className="text-xl font-bold text-blue-900">
-            ₹{product.price.toLocaleString("en-IN")}
-          </span>
-
-          <span className="text-sm text-slate-400 line-through">
-            ₹{product.originalPrice.toLocaleString("en-IN")}
-          </span>
+    <article id={id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#deded5] bg-white">
+      <div className="relative">
+        <ProductCardImages product={product} />
+        <div className="absolute right-2 top-2"><WishlistButton product={product} /></div>
+      </div>
+      <div className="flex flex-1 flex-col px-2.5 pb-1.5 pt-2.5 sm:px-3">
+        <p className="text-xs text-slate-600">{product.category}{product.color && ` · ${product.color}`}</p>
+        <h3 className="mt-1 break-words text-sm font-semibold text-slate-950 sm:text-base">{product.name}</h3>
+        {product.rating != null && <p className="mt-1 text-xs text-amber-800">★ {product.rating} / 5</p>}
+        <div className="my-2 flex flex-wrap items-baseline gap-x-2">
+          <span className="font-semibold text-slate-950">₹{product.price.toLocaleString("en-IN")}</span>
+          {product.originalPrice != null && product.originalPrice > product.price &&
+            <span className="text-xs text-slate-500 line-through">₹{product.originalPrice.toLocaleString("en-IN")}</span>}
         </div>
-
-        {quantity === 0 ? (
-          <button
-            type="button"
-            onClick={() => onAddToCart(product)}
-            className="mt-4 w-full rounded-lg bg-blue-900 px-4 py-2 font-medium text-white transition hover:bg-blue-800"
-          >
-            Add to Cart
-          </button>
-        ) : (
-          <div className="mt-4 flex w-full items-center justify-between rounded-lg border border-blue-900 px-3 py-1.5">
-            <button
-              type="button"
-              onClick={() => onUpdateQuantity(product.id, -1)}
-              className="rounded px-3 py-1 font-bold text-blue-900 hover:bg-blue-50"
-              aria-label={`Decrease ${product.name} quantity`}
-            >
-              −
+        {stockLabel && <p className="mb-2 text-xs font-semibold text-amber-900">{stockLabel}</p>}
+        {isSingleUnitProduct(product) && <p className="mb-2 text-xs text-slate-600">Limit one per order</p>}
+        <div className="mt-auto">
+          {quantity === 0 ? (
+            <button type="button" onClick={() => onAddToCart(product)} aria-label={`Add ${product.name} to cart`}
+              disabled={max === 0}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#17463a] px-2 text-sm font-semibold text-white hover:bg-[#113a30] disabled:opacity-40">
+              <Icon name="cart" className="size-5 sm:hidden" />
+              <span className="hidden sm:inline">Add to cart</span>
             </button>
-
-            <span className="font-semibold text-blue-900">
-              {quantity}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => onUpdateQuantity(product.id, 1)}
-              className="rounded px-3 py-1 font-bold text-blue-900 hover:bg-blue-50"
-              aria-label={`Increase ${product.name} quantity`}
-            >
-              +
-            </button>
-          </div>
-        )}
-
-        <Link
-          to={`/products/${product.id}`}
-          className="mt-2 block w-full rounded-lg border border-blue-900 px-4 py-2 text-center font-medium text-blue-900 hover:bg-blue-50"
-        >
-          View Details
-        </Link>
+          ) : max === 1 ? (
+            <PremiumCartActions product={product} />
+          ) : (
+            <div className="flex items-center justify-between rounded-lg border border-slate-300">
+              <button type="button" onClick={() => onUpdateQuantity(product.id, -1)} aria-label={`Decrease ${product.name} quantity`}
+                className="grid min-h-11 min-w-9 place-items-center hover:bg-slate-100"><Icon name="minus" /></button>
+              <span className="text-sm font-semibold">{quantity}</span>
+              <button type="button" onClick={() => onUpdateQuantity(product.id, 1)} disabled={quantity >= max}
+                aria-label={`Increase ${product.name} quantity`}
+                className="grid min-h-11 min-w-9 place-items-center hover:bg-slate-100 disabled:opacity-40"><Icon name="plus" /></button>
+            </div>
+          )}
+          <Link ref={detailsLink} to={`/products/${product.id}`} state={{ returnTo, previousReturnTo }}
+            className="mt-1 flex min-h-11 items-center justify-center gap-1 rounded-lg text-xs font-medium text-blue-900 hover:bg-slate-100 sm:text-sm">
+            View details <Icon name="next" className="size-3" />
+          </Link>
+        </div>
       </div>
     </article>
   );
 }
-
-export default ProductCard;

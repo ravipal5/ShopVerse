@@ -1,10 +1,14 @@
 package com.shopverse.backend;
 
+import com.shopverse.cart.CartService;
 import com.shopverse.inventory.entity.Inventory;
 import com.shopverse.inventory.repository.InventoryRepository;
 import com.shopverse.order.dto.PlaceOrderRequest;
 import com.shopverse.order.repository.OrderRepository;
 import com.shopverse.order.service.OrderService;
+import com.shopverse.order.service.RazorpayTestGateway;
+import com.shopverse.order.entity.OrderStatus;
+import com.shopverse.order.controller.RazorpayWebhookController;
 import com.shopverse.product.entity.Product;
 import com.shopverse.product.repository.ProductRepository;
 import com.shopverse.user.entity.User;
@@ -20,25 +24,40 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+    "shopverse.payment.razorpay-webhook-secret=local-webhook-test-secret",
+    "shopverse.payment.simulation-enabled=true"
+})
 @Transactional
 class OrderPlacementTests {
     @Autowired private OrderService service;
+    @Autowired private CartService carts;
     @Autowired private OrderRepository orders;
     @Autowired private InventoryRepository inventory;
     @Autowired private ProductRepository products;
@@ -46,8 +65,244 @@ class OrderPlacementTests {
     @Autowired private WebApplicationContext webContext;
     @Autowired private Filter springSecurityFilterChain;
     @Autowired private PasswordEncoder passwordEncoder;
+    @MockitoBean private RazorpayTestGateway gateway;
 
     private MockMvc mvc;
+
+    @Test
+    void guestMergeAddsToTheAccountCartAndCanBeSafelyRetried() {
+        var customer = customer();
+        var other = customer();
+        var product = stockedProduct(10);
+        var saved = java.util.stream.IntStream.range(0, 2)
+            .mapToObj(index -> new CartService.Addition(UUID.randomUUID(), product.getId())).toList();
+        var guest = java.util.stream.IntStream.range(0, 3)
+            .mapToObj(index -> new CartService.Addition(UUID.randomUUID(), product.getId())).toList();
+        assertEquals(2, carts.change(customer.getId(), saved, List.of()).items().getFirst().quantity());
+        assertEquals(5, carts.change(customer.getId(), guest, List.of()).items().getFirst().quantity());
+        assertEquals(5, carts.change(customer.getId(), guest, List.of()).items().getFirst().quantity());
+        assertEquals(5, carts.change(customer.getId(), List.of(new CartService.Addition(UUID.randomUUID(), product.getId())),
+            List.of()).items().getFirst().quantity());
+        assertTrue(carts.view(other.getId()).items().isEmpty());
+        assertTrue(carts.change(other.getId(), List.of(), List.of(saved.getFirst().id())).items().isEmpty());
+        assertEquals(5, carts.view(customer.getId()).items().getFirst().quantity());
+        carts.change(customer.getId(), List.of(), List.of(guest.getFirst().id()));
+        assertEquals(4, carts.change(customer.getId(), guest, List.of()).items().getFirst().quantity());
+    }
+
+    @Test
+    void pendingPaymentKeepsAccountCartUnitsUntilConfirmedOrCancelled() {
+        var customer = customer();
+        var product = stockedProduct(5);
+        UUID purchased = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        carts.change(customer.getId(), List.of(new CartService.Addition(purchased, product.getId()),
+            new CartService.Addition(other, product.getId())), List.of());
+        var item = new PlaceOrderRequest.Item(product.getId(), 1, List.of(purchased));
+        var cancelled = service.place(customer.getEmail(), qrRequest(item));
+        assertEquals(2, carts.view(customer.getId()).items().getFirst().quantity());
+        assertEquals(List.of(purchased), carts.view(customer.getId()).pending().getFirst().unitIds());
+        assertThrows(ResponseStatusException.class, () -> service.place(customer.getEmail(), qrRequest(item)));
+        var cancelToken = service.details(customer.getEmail(), cancelled.id()).qrApprovalToken();
+        service.qrPayment(cancelToken, OrderService.QrDecision.CANCEL);
+        assertTrue(carts.view(customer.getId()).pending().isEmpty());
+        assertEquals(2, carts.view(customer.getId()).items().getFirst().quantity());
+
+        var approved = service.place(customer.getEmail(), qrRequest(item));
+        var approveToken = service.details(customer.getEmail(), approved.id()).qrApprovalToken();
+        service.qrPayment(approveToken, OrderService.QrDecision.APPROVE);
+        assertEquals(List.of(other), carts.view(customer.getId()).items().getFirst().unitIds());
+    }
+
+    private PlaceOrderRequest qrRequest(PlaceOrderRequest.Item item) {
+        return new PlaceOrderRequest(UUID.randomUUID(), "Checkout Test", "Test address", "Test city",
+            "110001", List.of(item), null, null, false, PlaceOrderRequest.PaymentMethod.QR_SIMULATION);
+    }
+
+    @Test
+    void cancellationRestocksEligibleOrdersOnlyOnceAndBlocksShippedOrders() {
+        var user = customer();
+        var product = stockedProduct(5);
+        var first = service.place(user.getEmail(), request(product.getId(), 2));
+        var shipped = service.place(user.getEmail(), request(product.getId(), 1));
+        orders.findById(shipped.id()).orElseThrow().setStatus(OrderStatus.SHIPPED);
+        assertEquals(2, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+
+        var reason = OrderService.CancellationReason.WRONG_ADDRESS;
+        assertEquals(OrderStatus.CANCELLED, service.cancel(user.getEmail(), first.id(), reason).status());
+        assertEquals("WRONG_ADDRESS", service.cancel(user.getEmail(), first.id(), reason).cancellationReason());
+        assertEquals(4, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+
+        var blocked = assertThrows(ResponseStatusException.class, () -> service.cancel(user.getEmail(), shipped.id(), reason));
+        assertEquals(HttpStatus.CONFLICT, blocked.getStatusCode());
+    }
+
+    @Test
+    void cancellingPendingOnlineOrderClosesItsPaymentLinkBeforeRestock() {
+        var user = customer();
+        var product = stockedProduct(3);
+        var request = new PlaceOrderRequest(UUID.randomUUID(), "Checkout Test", "Test address", "Delhi",
+            "110001", List.of(new PlaceOrderRequest.Item(product.getId(), 2)), "9000000000", "Delhi",
+            false, PlaceOrderRequest.PaymentMethod.RAZORPAY_TEST);
+        String linkId = "plink_canceltest";
+        String url = "https://rzp.io/i/test-cancel";
+        var open = new RazorpayTestGateway.PaymentLink(linkId, "created", "INR", 2500, 0, url, List.of());
+        when(gateway.isEnabled()).thenReturn(true);
+        when(gateway.create(eq(2500L), anyLong())).thenReturn(open);
+        when(gateway.fetch(linkId)).thenReturn(open);
+        when(gateway.cancel(linkId)).thenReturn(
+            new RazorpayTestGateway.PaymentLink(linkId, "cancelled", "INR", 2500, 0, url, List.of()));
+
+        var receipt = service.place(user.getEmail(), request);
+        assertEquals(1, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+        var cancelled = service.cancel(user.getEmail(), receipt.id(), OrderService.CancellationReason.OTHER);
+        assertEquals(OrderStatus.CANCELLED, cancelled.status());
+        assertNull(cancelled.paymentUrl());
+        assertEquals(3, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+        verify(gateway).cancel(linkId);
+    }
+
+    @Test
+    void allowsFiveAtThePriceThresholdAndOnlyOneAboveIt() {
+        var user = customer();
+        var boundary = stockedProduct(12);
+        boundary.setPrice(new BigDecimal("50000.00"));
+        var premium = stockedProduct(12);
+        premium.setPrice(new BigDecimal("50000.01"));
+        products.flush();
+
+        assertEquals(new BigDecimal("250000.00"),
+            service.place(user.getEmail(), request(boundary.getId(), 5, PlaceOrderRequest.PaymentMethod.UPI_SIMULATION)).totalAmount());
+        var rejected = assertThrows(ResponseStatusException.class,
+            () -> service.place(user.getEmail(), request(boundary.getId(), 6)));
+        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
+        assertEquals(7, inventory.findByProduct_Id(boundary.getId()).orElseThrow().getAvailableQuantity());
+        assertEquals(new BigDecimal("50000.01"),
+            service.place(user.getEmail(), request(premium.getId(), 1, PlaceOrderRequest.PaymentMethod.CARD_SIMULATION)).totalAmount());
+        var premiumRejected = assertThrows(ResponseStatusException.class,
+            () -> service.place(user.getEmail(), request(premium.getId(), 2)));
+        assertEquals(HttpStatus.BAD_REQUEST, premiumRejected.getStatusCode());
+        assertEquals(11, inventory.findByProduct_Id(premium.getId()).orElseThrow().getAvailableQuantity());
+    }
+
+    @Test
+    void cashOnDeliveryUsesTheDatabaseTotalAndAcceptsExactlyThirtyThousand() {
+        var user = customer();
+        var product = stockedProduct(10);
+        product.setPrice(new BigDecimal("15000.00"));
+        assertEquals(new BigDecimal("30000.00"), service.place(user.getEmail(), request(product.getId(), 2)).totalAmount());
+        product.setPrice(new BigDecimal("15000.01"));
+        var cashOrder = request(product.getId(), 2);
+        var error = assertThrows(ResponseStatusException.class, () -> service.place(user.getEmail(), cashOrder));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertTrue(error.getReason().contains("₹30,000"));
+        assertEquals(8, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+        assertTrue(orders.findByUser_IdAndRequestId(user.getId(), cashOrder.requestId().toString()).isEmpty());
+
+        for (var method : List.of(PlaceOrderRequest.PaymentMethod.CARD_SIMULATION,
+                PlaceOrderRequest.PaymentMethod.UPI_SIMULATION, PlaceOrderRequest.PaymentMethod.QR_SIMULATION)) {
+            var receipt = service.place(user.getEmail(), request(product.getId(), 2, method));
+            assertEquals(new BigDecimal("30000.02"), receipt.totalAmount());
+            assertEquals(method, orders.findById(receipt.id()).orElseThrow().getPaymentMethod());
+        }
+    }
+
+    @Test
+    void demoQrRequiresItsTokenAndAllowsOnlyOneOutcome() throws Exception {
+        var user = customer();
+        var product = stockedProduct(4);
+        var approval = service.place(user.getEmail(), request(product.getId(), 1, PlaceOrderRequest.PaymentMethod.QR_SIMULATION));
+        var cancellation = service.place(user.getEmail(), request(product.getId(), 2, PlaceOrderRequest.PaymentMethod.QR_SIMULATION));
+        assertEquals(OrderStatus.PENDING_PAYMENT, approval.status());
+        assertEquals(1, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+        String approvalToken = service.details(user.getEmail(), approval.id()).qrApprovalToken();
+        String cancellationToken = service.details(user.getEmail(), cancellation.id()).qrApprovalToken();
+        assertTrue(approvalToken.matches("[0-9a-f]{64}"));
+
+        mvc.perform(get("/api/qr-payment").header("X-Checkout-Token", "0".repeat(64)))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/qr-payment").header("X-Checkout-Token", approvalToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
+            .andExpect(jsonPath("$.totalAmount").value(12.5)).andExpect(jsonPath("$.email").doesNotExist());
+        mvc.perform(post("/api/qr-payment").header("X-Checkout-Token", approvalToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        assertEquals(OrderStatus.CONFIRMED, service.qrPayment(approvalToken, OrderService.QrDecision.CANCEL).status());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/api/qr-payment").header("X-Checkout-Token", cancellationToken)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"CANCEL\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        }
+        assertEquals(OrderStatus.CANCELLED, service.qrPayment(cancellationToken, OrderService.QrDecision.APPROVE).status());
+        assertEquals(3, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+    }
+
+    @Test
+    void signedExpiryWebhookRestoresStockOnlyOnce() throws Exception {
+        var user = customer();
+        var product = stockedProduct(3);
+        var request = new PlaceOrderRequest(UUID.randomUUID(), "Checkout Test", "Test address", "Delhi",
+            "110001", List.of(new PlaceOrderRequest.Item(product.getId(), 2)), "9000000000", "Delhi",
+            false, PlaceOrderRequest.PaymentMethod.RAZORPAY_TEST);
+        String linkId = "plink_testexpiry";
+        String url = "https://rzp.io/i/test-expiry";
+        when(gateway.isEnabled()).thenReturn(true);
+        when(gateway.create(eq(2500L), anyLong())).thenReturn(
+            new RazorpayTestGateway.PaymentLink(linkId, "created", "INR", 2500, 0, url, List.of()));
+        when(gateway.fetch(linkId)).thenReturn(
+            new RazorpayTestGateway.PaymentLink(linkId, "expired", "INR", 2500, 0, url, List.of()));
+        var placed = service.place(user.getEmail(), request);
+        String body = """
+            {"event":"payment_link.expired","payload":{"payment_link":{"entity":{"id":"%s"}}}}
+            """.formatted(linkId);
+        var mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec("local-webhook-test-secret".getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String signature = HexFormat.of().formatHex(mac.doFinal(body.getBytes(StandardCharsets.UTF_8)));
+
+        mvc.perform(post(RazorpayWebhookController.PATH).header("X-Razorpay-Signature", signature)
+                .contentType(MediaType.APPLICATION_JSON).content(body.strip()))
+            .andExpect(status().isUnauthorized());
+        assertEquals(OrderStatus.PENDING_PAYMENT, service.details(user.getEmail(), placed.id()).status());
+        assertEquals(1, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+
+        for (int replay = 0; replay < 2; replay++) {
+            mvc.perform(post(RazorpayWebhookController.PATH).header("X-Razorpay-Signature", signature)
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNoContent());
+        }
+        assertEquals(OrderStatus.CANCELLED, service.details(user.getEmail(), placed.id()).status());
+        assertEquals(3, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+        verify(gateway).fetch(linkId);
+    }
+
+    @Test
+    void razorpayOrderConfirmsOnlyAfterMatchingCapturedPayment() {
+        var user = customer();
+        var product = stockedProduct(3);
+        var request = new PlaceOrderRequest(UUID.randomUUID(), "Checkout Test", "Test address", "Delhi",
+            "110001", List.of(new PlaceOrderRequest.Item(product.getId(), 2)), "9000000000", "Delhi",
+            false, PlaceOrderRequest.PaymentMethod.RAZORPAY_TEST);
+        String linkId = "plink_verification";
+        String url = "https://rzp.io/i/test-checkout";
+        when(gateway.isEnabled()).thenReturn(true);
+        when(gateway.create(eq(2500L), anyLong())).thenReturn(
+            new RazorpayTestGateway.PaymentLink(linkId, "created", "INR", 2500, 0, url, List.of()));
+        when(gateway.fetch(linkId)).thenReturn(
+            new RazorpayTestGateway.PaymentLink(linkId, "paid", "INR", 2500, 2500, url,
+                List.of(new RazorpayTestGateway.Payment(2500, "authorized"))),
+            new RazorpayTestGateway.PaymentLink(linkId, "paid", "INR", 2500, 2500, url,
+                List.of(new RazorpayTestGateway.Payment(2500, "captured"))));
+
+        var receipt = service.place(user.getEmail(), request);
+        assertEquals(OrderStatus.PENDING_PAYMENT, receipt.status());
+        assertEquals(url, service.details(user.getEmail(), receipt.id()).paymentUrl());
+        assertEquals(OrderStatus.PENDING_PAYMENT, service.refreshPayment(user.getEmail(), receipt.id()).status());
+        var settled = service.refreshPayment(user.getEmail(), receipt.id());
+        assertEquals(OrderStatus.CONFIRMED, settled.status());
+        assertNull(settled.paymentUrl());
+        assertFalse(settled.canCancel());
+        assertEquals(1, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
+    }
 
     @BeforeEach
     void configureMvc() {
@@ -63,9 +318,26 @@ class OrderPlacementTests {
         user.setPasswordHash(passwordEncoder.encode(password));
         users.flush();
         var product = stockedProduct(3);
+        var relatedProduct = stockedProduct(2);
+        var outOfStockProduct = stockedProduct(0);
+        product.setDescription("Sample product description");
+        product.setColor("Black");
+        product.setGalleryImages(List.of("/test-front.jpg", "/test-back.jpg"));
+        products.flush();
+        mvc.perform(get("/api/products/{id}", product.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.description").value("Sample product description"))
+            .andExpect(jsonPath("$.color").value("Black"))
+            .andExpect(jsonPath("$.galleryImages[0]").value("/test-front.jpg"))
+            .andExpect(jsonPath("$.galleryImages[1]").value("/test-back.jpg"));
+        mvc.perform(get("/api/products/{id}/related", product.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == " + relatedProduct.getId() + ")]").isNotEmpty())
+            .andExpect(jsonPath("$[?(@.id == " + outOfStockProduct.getId() + ")]").isEmpty());
         String orderBody = """
             {"requestId":"%s","fullName":"Checkout Test","address":"Test address",
-             "city":"Test city","pincode":"110001","items":[{"productId":%d,"quantity":2}]}
+             "city":"Test city","pincode":"110001","phone":"9000000000","state":"Delhi","saveAddress":true,
+             "items":[{"productId":%d,"quantity":2}]}
             """.formatted(UUID.randomUUID(), product.getId());
 
         mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(orderBody))
@@ -92,13 +364,165 @@ class OrderPlacementTests {
         var orderCookie = orderCsrf.getCookie("XSRF-TOKEN");
         assertNotNull(orderCookie);
         String orderToken = JsonPath.read(orderCsrf.getContentAsString(), "$.token");
-        mvc.perform(post("/api/orders").session(session).cookie(orderCookie)
+
+        mvc.perform(get("/api/account/wishlist")).andExpect(status().isForbidden());
+        String wishlistAdd = """
+            {"accountId":%d,"adds":[%d,%d],"removes":[]}
+            """.formatted(user.getId(), product.getId(), product.getId());
+        mvc.perform(post("/api/account/wishlist").session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON).content(wishlistAdd))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.products.length()").value(1));
+        mvc.perform(get("/api/account/wishlist").session(session)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.products[0].id").value(product.getId()));
+        mvc.perform(post("/api/account/wishlist").session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"accountId":%d,"adds":[],"removes":[%d]}
+                    """.formatted(user.getId(), product.getId())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.products").isEmpty());
+
+        String interactionBody = """
+            {"productId":%d,"type":"PRODUCT_VIEW"}
+            """.formatted(product.getId());
+        mvc.perform(post("/api/product-interactions").cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken)
+                .contentType(MediaType.APPLICATION_JSON).content(interactionBody))
+            .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/product-interactions").session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(interactionBody))
+            .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/recommendations").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.personalized").value(false));
+        mvc.perform(post("/api/product-interactions").session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken)
+                .contentType(MediaType.APPLICATION_JSON).content(interactionBody))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/recommendations").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.personalized").value(true))
+            .andExpect(jsonPath("$.products[?(@.id == " + relatedProduct.getId() + ")]").isNotEmpty());
+
+        var orderResult = mvc.perform(post("/api/orders").session(session).cookie(orderCookie)
                 .header("X-XSRF-TOKEN", orderToken)
                 .contentType(MediaType.APPLICATION_JSON).content(orderBody))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.id").isNumber())
             .andExpect(jsonPath("$.status").value("PLACED"))
-            .andExpect(jsonPath("$.totalAmount").value(25));
+            .andExpect(jsonPath("$.totalAmount").value(25)).andReturn();
+        Number orderId = JsonPath.read(orderResult.getResponse().getContentAsString(), "$.id");
+        mvc.perform(get("/api/orders/{id}", orderId).session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.delivery.phone").value("9000000000"))
+            .andExpect(jsonPath("$.delivery.state").value("Delhi"))
+            .andExpect(jsonPath("$.items[0].name").value(product.getName()))
+            .andExpect(jsonPath("$.paymentMethod").value("CASH_ON_DELIVERY"));
+        mvc.perform(get("/api/orders").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(orderId.intValue()));
+        mvc.perform(get("/api/orders/saved-addresses").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].address").value("Test address"));
+        mvc.perform(put("/api/account/notifications").session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"orders\":false,\"recommendations\":true}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.orderNotifications").value(false));
+        mvc.perform(put("/api/account/payment-preference").session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"method\":\"RAZORPAY_TEST\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/account").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.recommendationNotifications").value(true))
+            .andExpect(jsonPath("$.preferredPaymentMethod").value("RAZORPAY_TEST"));
+        mvc.perform(delete("/api/account/payment-preference").session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.preferredPaymentMethod").value("CASH_ON_DELIVERY"));
+        var addressList = mvc.perform(get("/api/account/addresses").session(session))
+            .andExpect(status().isOk()).andReturn();
+        Number addressId = JsonPath.read(addressList.getResponse().getContentAsString(), "$[0].id");
+        var secondAddress = mvc.perform(post("/api/account/addresses").session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Second delivery address","phone":"9000000000","address":"Another test address",
+                     "city":"Test city","state":"Delhi","pincode":"110001"}
+                    """))
+            .andExpect(status().isCreated()).andReturn();
+        Number secondAddressId = JsonPath.read(secondAddress.getResponse().getContentAsString(), "$.id");
+        mvc.perform(put("/api/account/addresses/{id}/default", secondAddressId).session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(secondAddressId.intValue()))
+            .andExpect(jsonPath("$[0].defaultAddress").value(true))
+            .andExpect(jsonPath("$[1].defaultAddress").value(false));
+        mvc.perform(delete("/api/account/addresses/{id}", secondAddressId).session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/account/addresses").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(addressId.intValue()))
+            .andExpect(jsonPath("$[0].defaultAddress").value(true));
+        mvc.perform(get("/api/orders/{id}", orderId).session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.delivery.address").value("Test address"));
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+            () -> service.details("another-customer@shopverse.test", orderId.longValue())).getStatusCode());
+        assertTrue(service.savedAddresses(customer().getEmail()).isEmpty());
+
+        mvc.perform(put("/api/products/{id}/reviews", relatedProduct.getId()).session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rating\":5,\"comment\":\"Cannot review an unpurchased item\"}"))
+            .andExpect(status().isForbidden());
+        mvc.perform(put("/api/products/{id}/reviews", product.getId()).session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rating\":5,\"comment\":\"Product arrived as expected\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/products/{id}/reviews", product.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.average").value(5))
+            .andExpect(jsonPath("$.canReview").value(false))
+            .andExpect(jsonPath("$.reviews[0].comment").value("Product arrived as expected"))
+            .andExpect(jsonPath("$.reviews[0].email").doesNotExist());
+
+        mvc.perform(get("/api/recommendations").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.personalized").value(true))
+            .andExpect(jsonPath("$.products[0].id").value(relatedProduct.getId()))
+            .andExpect(jsonPath("$.products[?(@.id == " + product.getId() + ")]").isEmpty())
+            .andExpect(jsonPath("$.products[?(@.id == " + outOfStockProduct.getId() + ")]").isEmpty());
+
+        mvc.perform(get("/api/recommendations"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.personalized").value(false))
+            .andExpect(jsonPath("$.products[?(@.id == " + outOfStockProduct.getId() + ")]").isEmpty());
+
+        var otherLogin = mvc.perform(post("/api/auth/login").cookie(orderCookie).header("X-XSRF-TOKEN", orderToken)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"email":"%s","password":"%s"}
+                    """.formatted(user.getEmail(), password)))
+            .andExpect(status().isOk()).andReturn();
+        var otherSession = (MockHttpSession) otherLogin.getRequest().getSession(false);
+        assertNotNull(otherSession);
+        mvc.perform(put("/api/account/security/password").session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"oldPassword":"incorrect","newPassword":"replacement-password","confirmation":"replacement-password"}
+                    """))
+            .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/account/security/password").session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"oldPassword":"%s","newPassword":"replacement-password","confirmation":"replacement-password"}
+                    """.formatted(password)))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").session(session))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.authenticated").value(false));
+        mvc.perform(get("/api/auth/me").session(otherSession))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.authenticated").value(false));
     }
 
     @Test
@@ -131,7 +555,7 @@ class OrderPlacementTests {
 
     private User customer() {
         var user = new User();
-        user.setEmail(UUID.randomUUID() + "@shopverse.test");
+        user.setEmail(UUID.randomUUID() + "@gmail.com");
         user.setFullName("Checkout Test");
         user.setPasswordHash("unused-in-order-service-test");
         return users.save(user);
@@ -148,7 +572,11 @@ class OrderPlacementTests {
     }
 
     private PlaceOrderRequest request(Long productId, int quantity) {
+        return request(productId, quantity, null);
+    }
+
+    private PlaceOrderRequest request(Long productId, int quantity, PlaceOrderRequest.PaymentMethod method) {
         return new PlaceOrderRequest(UUID.randomUUID(), "Checkout Test", "Test address", "Test city",
-            "110001", List.of(new PlaceOrderRequest.Item(productId, quantity)));
+            "110001", List.of(new PlaceOrderRequest.Item(productId, quantity)), null, null, false, method);
     }
 }

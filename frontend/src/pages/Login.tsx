@@ -2,21 +2,31 @@
 import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import MobileSignIn from "../components/MobileSignIn";
+import { AccountEmailInput } from "../components/ContactInputs";
 
 
 function Login() {
   const navigate = useNavigate();
 const location = useLocation();
 
-const from =
-  (location.state as { from?: { pathname?: string } } | null)
-    ?.from?.pathname ?? "/";
+  const previous = (location.state as {
+    from?: { pathname: string; search?: string; hash?: string; state?: unknown };
+  } | null)?.from;
+  const notice = (location.state as { notice?: string } | null)?.notice;
+  const from = previous ? `${previous.pathname}${previous.search ?? ""}${previous.hash ?? ""}` : "/";
   const { refreshUser } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isError, setIsError] = useState(false);
+  const [mode, setMode] = useState<"email" | "mobile">("email");
+
+  async function completeSignIn() {
+    await refreshUser();
+    navigate(from, { replace: true, state: previous?.state });
+  }
 
   async function handleSubmit(
     event: React.FormEvent<HTMLFormElement>
@@ -72,11 +82,7 @@ const from =
 
         return;
       }
-      await refreshUser();
-      setMessage(`Welcome back, ${responseData.fullName}!`);
-      setIsError(false);
-
-    navigate(from, { replace: true });
+      await completeSignIn();
     } catch (error) {
       setIsError(true);
       setMessage(
@@ -103,7 +109,17 @@ const from =
         <p className="mt-2 text-slate-600">
           Sign in to continue to your account.
         </p>
+        {notice && <p role="status" className="mt-3 text-sm text-green-800">{notice}</p>}
 
+        <div aria-label="Sign-in method" className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+          <button type="button" aria-pressed={mode === "email"}
+            onClick={() => { setMode("email"); setMessage(""); }}
+            className={`min-h-11 rounded-lg px-2 text-sm font-medium ${mode === "email" ? "bg-white shadow-sm" : ""}`}>Email and password</button>
+          <button type="button" aria-pressed={mode === "mobile"}
+            onClick={() => { setMode("mobile"); setMessage(""); }}
+            className={`min-h-11 rounded-lg px-2 text-sm font-medium ${mode === "mobile" ? "bg-white shadow-sm" : ""}`}>Mobile code</button>
+        </div>
+        {mode === "mobile" ? <MobileSignIn onSuccess={completeSignIn} /> : (
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <div>
             <label
@@ -113,15 +129,12 @@ const from =
               Email address
             </label>
 
-            <input
+            <AccountEmailInput
               id="email"
               name="email"
-              type="email"
               required
-              autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@example.com"
               className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600"
             />
           </div>
@@ -155,6 +168,10 @@ const from =
             {isLoading ? "Signing in..." : "Sign In"}
           </button>
         </form>
+        )}
+        <Link to="/forgot-password" className="mt-3 inline-block text-sm font-semibold text-blue-700 hover:underline">
+          Forgot password?
+        </Link>
 
         {message && (
           <p
