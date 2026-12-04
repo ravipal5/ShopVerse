@@ -7,6 +7,7 @@ import OrderInvoice from "../components/OrderInvoice";
 import Icon from "../components/Icon";
 import PaymentQr from "../components/PaymentQr";
 import { invoiceNumber } from "../services/invoicePdf";
+import { useAccountRevision } from "../context/useAccountRevision";
 
 type OrderResult = { key: string; orders: OrderSummary[]; details?: OrderDetails; error?: string };
 
@@ -80,6 +81,11 @@ function OrderHistoryRow({ order }: { order: OrderSummary }) {
 }
 
 export default function OrdersPage() {
+  const revision = useAccountRevision();
+  return <OrdersContent key={revision} />;
+}
+
+function OrdersContent() {
   const { orderId } = useParams();
   const navigate = useNavigate();
   const key = orderId ?? "history";

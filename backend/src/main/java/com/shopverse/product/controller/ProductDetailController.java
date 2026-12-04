@@ -4,13 +4,14 @@ import com.shopverse.inventory.repository.InventoryRepository;
 import com.shopverse.order.entity.OrderStatus;
 import com.shopverse.order.repository.OrderRepository;
 import com.shopverse.product.entity.Product;
+import com.shopverse.product.dto.ProductView;
+import com.shopverse.recommendation.RecommendationService;
 import com.shopverse.product.entity.ProductReview;
 import com.shopverse.product.repository.ProductRepository;
 import com.shopverse.product.repository.ProductReviewRepository;
 import com.shopverse.user.repository.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -28,21 +29,23 @@ public class ProductDetailController {
     private final ProductReviewRepository reviews;
     private final UserRepository users;
     private final OrderRepository orders;
+    private final RecommendationService recommendations;
 
     public ProductDetailController(ProductRepository products, InventoryRepository inventory,
-            ProductReviewRepository reviews, UserRepository users, OrderRepository orders) {
+            ProductReviewRepository reviews, UserRepository users, OrderRepository orders, RecommendationService recommendations) {
         this.products = products;
         this.inventory = inventory;
         this.reviews = reviews;
         this.users = users;
         this.orders = orders;
+        this.recommendations = recommendations;
     }
 
     @GetMapping("/related")
     @Transactional(readOnly = true)
-    public List<Product> related(@PathVariable Long id) {
-        var product = findProduct(id);
-        return inventory.findRelatedProducts(product.getCategory(), id, PageRequest.of(0, 4));
+    public List<ProductView> related(@PathVariable Long id, Principal principal,
+            @RequestParam(defaultValue = "false") boolean includeUnavailable) {
+        return recommendations.related(findProduct(id), principal == null ? null : principal.getName(), includeUnavailable);
     }
 
     @GetMapping("/availability")
@@ -56,10 +59,12 @@ public class ProductDetailController {
     public ReviewFeed reviews(@PathVariable Long id, Principal principal) {
         findProduct(id);
         var summary = reviews.summarize(id);
-        boolean canReview = principal != null && users.findByEmailIgnoreCase(principal.getName())
-            .map(user -> hasPurchased(user.getId(), id)).orElse(false);
+        var viewer = principal == null ? null : users.findByEmailIgnoreCase(principal.getName()).orElse(null);
+        boolean canReview = viewer != null && hasPurchased(viewer.getId(), id);
+        var ownReview = viewer == null ? null : reviews.findByProduct_IdAndUser_Id(id, viewer.getId())
+            .map(this::view).orElse(null);
         return new ReviewFeed(summary.getTotal(), summary.getAverage(), canReview,
-            reviews.findTop20ByProduct_IdOrderByUpdatedAtDescIdDesc(id).stream().map(this::view).toList());
+            reviews.findTop20ByProduct_IdOrderByUpdatedAtDescIdDesc(id).stream().map(this::view).toList(), ownReview);
     }
 
     @PutMapping("/reviews")
@@ -90,5 +95,5 @@ public class ProductDetailController {
 
     public record ReviewRequest(@NotNull @Min(1) @Max(5) Integer rating, @NotBlank @Size(max = 1000) String comment) {}
     public record ReviewView(Long id, String name, int rating, String comment, Instant updatedAt) {}
-    public record ReviewFeed(long total, Double average, boolean canReview, List<ReviewView> reviews) {}
+    public record ReviewFeed(long total, Double average, boolean canReview, List<ReviewView> reviews, ReviewView ownReview) {}
 }

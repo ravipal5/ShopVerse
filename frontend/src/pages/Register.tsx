@@ -5,6 +5,7 @@ import { AccountEmailInput, MobileNumberInput } from "../components/ContactInput
 import { securityButton, securityInput } from "../components/SecurityFields";
 import { useAuth } from "../context/AuthContext";
 import { updateAccountData } from "../services/orderService";
+import ShopVerseLogo from "../components/ShopVerseLogo";
 
 export default function Register() {
   const { refreshUser } = useAuth();
@@ -70,7 +71,7 @@ export default function Register() {
   return (
     <main className="min-h-screen bg-[#f8f8f3] px-4 py-10">
       <section className="mx-auto max-w-md rounded-2xl border border-[#deded5] bg-white p-5 sm:p-8">
-        <Link to="/" className="text-lg font-bold text-[#12342b]">ShopVerse</Link>
+        <Link to="/" className="inline-flex items-center gap-2 text-lg font-bold text-[#12342b]"><ShopVerseLogo /> ShopVerse</Link>
         <h1 className="mt-4 text-2xl font-bold text-[#12342b]">Create account</h1>
         {created ? (
           <div className="mt-4 space-y-3">

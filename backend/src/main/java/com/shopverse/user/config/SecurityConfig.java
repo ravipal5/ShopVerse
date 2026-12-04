@@ -116,6 +116,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/health",
                     "/api/recommendations",
+                    "/api/product-finder",
                     "/api/products",
                     "/api/products/*",
                     "/api/auth/**",

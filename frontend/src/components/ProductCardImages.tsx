@@ -3,11 +3,11 @@ import { Link } from "react-router-dom";
 import type { Product } from "../services/productService";
 import Icon from "./Icon";
 
-export default function ProductCardImages({ product, returnTo, previousReturnTo }: {
-  product: Product; returnTo: string; previousReturnTo?: string;
+export default function ProductCardImages({ product, returnTo, previousReturnTo, onSelect, compact }: {
+  product: Product; returnTo: string; previousReturnTo?: string; onSelect?: () => void; compact?: boolean;
 }) {
   const photos = [...new Set([product.image, ...(product.galleryImages ?? [])]
-    .filter((url): url is string => Boolean(url?.trim())))];
+    .filter((url): url is string => Boolean(url?.trim())))].slice(0, compact ? 1 : undefined);
   const total = photos.length;
   const frame = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
@@ -41,9 +41,9 @@ export default function ProductCardImages({ product, returnTo, previousReturnTo 
   }, [total, visible, paused, hovered, reducedMotion]);
 
   return (
-    <div ref={frame} className="relative aspect-[4/3] overflow-hidden bg-[#f2f2ed]"
+    <div ref={frame} className={`relative overflow-hidden bg-[#f2f2ed] ${compact ? "h-28 sm:h-36" : "aspect-[4/3]"}`}
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-      <Link to={`/products/${product.id}`} state={{ returnTo, previousReturnTo }}
+      <Link to={`/products/${product.id}`} state={{ returnTo, previousReturnTo }} onClick={onSelect}
         aria-label={`View ${product.name} details`} className="block h-full">
         {total > 0 ? (
           <img src={photos[activeIndex]} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain p-2" />

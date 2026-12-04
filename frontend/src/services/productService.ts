@@ -13,6 +13,7 @@ export interface Product {
   description?: string | null;
   color?: string | null;
   galleryImages?: string[];
+  specifications?: Record<string, string>;
   availableQuantity: number;
 }
 
@@ -30,6 +31,41 @@ export function productStockLabel(quantity: number) {
 export interface RecommendationResult {
   personalized: boolean;
   products: Product[];
+  purchasedProductIds: number[];
+}
+
+export type ProductMatch = { product: Product; matchedTerms: string[]; catalogFeatures: string[] };
+
+async function requestAssistant<T>(action: "interpret" | "product-answer", body: object, signal: AbortSignal): Promise<T | null> {
+  const csrf = await fetch(`${API_BASE_URL}/api/auth/csrf`, { credentials: "include", signal });
+  if (!csrf.ok) return null;
+  const { token } = await csrf.json();
+  const response = await fetch(`${API_BASE_URL}/api/assistant/${action}`, {
+    method: "POST", credentials: "include", signal,
+    headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": token },
+    body: JSON.stringify(body),
+  });
+  if (response.status !== 200) return null;
+  return response.json();
+}
+
+export function interpretShoppingRequest(message: string, onProductPage: boolean, signal: AbortSignal) {
+  return requestAssistant<{ intent: "SEARCH" | "COMPARE_CURRENT"; query: string }>("interpret", { message, onProductPage }, signal);
+}
+
+export type ProductAnswer = { text: string; sources: { title: string; url: string }[]; searchSuggestions: string };
+
+export function answerProductQuestion(question: string, evidence: string, lookUpOnWeb: boolean, signal: AbortSignal) {
+  return requestAssistant<ProductAnswer>("product-answer", { question, evidence, lookUpOnWeb },
+    AbortSignal.any([signal, AbortSignal.timeout(16_000)]));
+}
+
+export async function findProductMatches(params: URLSearchParams, signal: AbortSignal): Promise<ProductMatch[]> {
+  const response = await fetch(`${API_BASE_URL}/api/product-finder?${params}`, {
+    cache: "no-store", credentials: "include", signal,
+  });
+  if (!response.ok) throw new Error("Could not find products. Please try again.");
+  return response.json();
 }
 
 const pendingInteractions = new Set<Promise<void>>();
@@ -103,11 +139,13 @@ export interface ProductReviewFeed {
   average: number | null;
   canReview: boolean;
   reviews: ProductReview[];
+  ownReview: ProductReview | null;
 }
 
 export async function getProductDetailData<T>(id: number, section: "related" | "reviews" | "availability",
     signal: AbortSignal): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}/api/products/${id}/${section}`, {
+  const suffix = section === "related" ? "?includeUnavailable=true" : "";
+  const response = await fetch(`${API_BASE_URL}/api/products/${id}/${section}${suffix}`, {
     credentials: "include", cache: "no-store", signal,
   });
   if (!response.ok) throw new Error(`Unable to load product ${section}.`);
@@ -125,4 +163,5 @@ export async function saveProductReview(id: number, rating: number, comment: str
   });
   if (response.status === 403) throw new Error("Sign in with the account that ordered this product to review it.");
   if (!response.ok) throw new Error("Unable to save your review. Please try again.");
+  return response.json() as Promise<ProductReview>;
 }

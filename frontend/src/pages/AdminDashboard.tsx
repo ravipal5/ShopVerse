@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import AdminCharts from "../components/AdminCharts";
 import { AdminRecordEditor, CustomerEditor, OrderEditor } from "../components/AdminEditors";
 import Icon from "../components/Icon";
+import ShopVerseLogo from "../components/ShopVerseLogo";
 import { useAuth } from "../context/AuthContext";
 import { getAdminData, statusLabels, type AdminOrder, type Customer, type DashboardData, type OrderStatus } from "../services/adminService";
 import { formatOrderPrice } from "../services/orderService";
@@ -114,7 +115,7 @@ function Dashboard({ name }: { name: string }) {
         <nav aria-label="Admin sections"
           className="sticky top-0 flex h-screen w-full flex-col overflow-hidden bg-[#102e25] px-3 py-5 text-white">
           <Link to="/" aria-label="ShopVerse storefront" className="mb-8 flex h-12 shrink-0 items-center gap-3 whitespace-nowrap">
-            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#dceebd] text-[#12342b]"><Icon name="bag" /></span>
+            <ShopVerseLogo className="size-12" />
             <span className="font-semibold opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">ShopVerse</span>
           </Link>
           {navigation.map((item) => <button type="button" key={item.id} title={item.label} aria-label={item.label}

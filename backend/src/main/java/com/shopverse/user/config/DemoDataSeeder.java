@@ -17,10 +17,13 @@ import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Component
-@Profile("dev")
+@Profile({"dev", "catalog-seed"})
 @Order(1)
 public class DemoDataSeeder implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
@@ -37,30 +40,46 @@ public class DemoDataSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) throws Exception {
+        var existing = products.findAll().stream().collect(Collectors.toMap(
+            product -> product.getName().toLowerCase(Locale.ROOT), Function.identity(), (first, second) -> first));
+        int inserted = seed("demo-catalog.json", existing) + seed("demo-catalog-expansion.json", existing);
+        log.info("Added {} demo catalog products with inventory.", inserted);
+    }
+
+    private int seed(String resource, Map<String, Product> existing) throws Exception {
         CatalogEntry[] entries;
-        try (var stream = new ClassPathResource("demo-catalog.json").getInputStream()) {
+        try (var stream = new ClassPathResource(resource).getInputStream()) {
             entries = json.readValue(stream, CatalogEntry[].class);
         }
-        var existingNames = products.findAll().stream()
-            .map(product -> product.getName().toLowerCase(Locale.ROOT))
-            .collect(Collectors.toSet());
         int inserted = 0;
         for (var entry : entries) {
-            if (!existingNames.add(entry.name().toLowerCase(Locale.ROOT))) continue;
+            var key = entry.name().toLowerCase(Locale.ROOT);
+            var original = existing.get(key);
+            if (original != null) {
+                if (entry.specifications() != null && original.getSpecifications().isEmpty()
+                    && Objects.equals(original.getImage(), entry.imageUrls().getFirst())
+                    && Objects.equals(original.getCategory(), entry.category())) {
+                    original.setSpecifications(entry.specifications());
+                }
+                continue;
+            }
             var product = new Product();
             product.setName(entry.name());
             product.setCategory(entry.category());
             product.setDescription(entry.description());
             product.setColor(entry.color());
             product.setPrice(entry.price());
+            product.setRating(entry.rating());
+            product.setSpecifications(entry.specifications());
             product.setImage(entry.imageUrls().getFirst());
             product.setGalleryImages(entry.imageUrls().subList(1, entry.imageUrls().size()));
             inventory.save(new Inventory(products.save(product), entry.stock(), 0));
+            existing.put(key, product);
             inserted++;
         }
-        log.info("Added {} demo catalog products with inventory.", inserted);
+        return inserted;
     }
 
     private record CatalogEntry(String name, String category, String description, String color, BigDecimal price,
-                                List<String> imageUrls, int stock) {}
+                                List<String> imageUrls, int stock, BigDecimal rating, Map<String, String> specifications) {}
 }

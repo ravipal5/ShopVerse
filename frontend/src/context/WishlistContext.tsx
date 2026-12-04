@@ -4,7 +4,7 @@ import type { Product } from "../services/productService";
 import { useAuth } from "./AuthContext";
 
 type SavedWishlist = { accountId: number; products: Product[] };
-type WishlistValue = { products: Product[]; ids: Set<number>; loading: boolean; busy: boolean; toggle: (id: number) => void };
+type WishlistValue = { products: Product[]; ids: Set<number>; loading: boolean; busy: boolean; toggle: (id: number) => Promise<boolean> };
 const guestKey = "shopverse:guest-wishlist";
 const WishlistContext = createContext<WishlistValue | undefined>(undefined);
 
@@ -78,7 +78,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   const loading = isLoading || (userId != null && remote?.accountId !== userId && !error);
 
   async function toggle(productId: number) {
-    if (loading) return;
+    if (loading) return false;
     if (userId == null) {
       const next = new Set(guestRef.current);
       if (next.has(productId)) next.delete(productId);
@@ -86,10 +86,10 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       guestRef.current = [...next];
       saveGuest(guestRef.current);
       setGuest(guestRef.current);
-      return;
+      return true;
     }
     const controller = request.current;
-    if (!controller || mutation.current || remote?.accountId !== userId) return;
+    if (!controller || mutation.current || remote?.accountId !== userId) return false;
     mutation.current = controller;
     setBusy(true);
     setProblem(undefined);
@@ -98,13 +98,15 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       const result = await updateAccountData<SavedWishlist>("/api/account/wishlist", "POST", {
         accountId: userId, adds: selected ? [] : [productId], removes: selected ? [productId] : [],
       });
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       if (result.accountId !== userId) throw new Error("Your sign-in session changed. Reload the wishlist.");
       setRemote(result);
+      return result.products.some((product) => product.id === productId) !== selected;
     } catch (cause) {
       if (!controller.signal.aborted) setProblem({
         accountId: userId, text: cause instanceof Error ? cause.message : "Unable to update the wishlist.",
       });
+      return false;
     } finally {
       if (!controller.signal.aborted) {
         mutation.current = null;

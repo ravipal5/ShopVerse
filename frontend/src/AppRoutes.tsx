@@ -16,6 +16,7 @@ import FloatingCart from "./components/FloatingCart";
 import QrApprovalPage from "./pages/QrApprovalPage";
 import { WishlistProvider } from "./context/WishlistContext";
 import AdminDashboard from "./pages/AdminDashboard";
+import { ShoppingAssistantProvider } from "./context/ShoppingAssistantContext";
 
 function AppRoutes() {
   return (
@@ -23,9 +24,10 @@ function AppRoutes() {
      <AuthProvider>
       <CartProvider>
        <WishlistProvider>
+        <ShoppingAssistantProvider>
         <Routes>
           <Route path="/" element={<App />} />
-          <Route path="/products" element={<Navigate to="/" replace />} />
+          <Route path="/products" element={<Navigate to="/?browse=1" replace />} />
           <Route
             path="/products/:productId"
             element={<ProductDetails />}
@@ -47,6 +49,7 @@ function AppRoutes() {
             </Route>
         </Routes>
         <FloatingCart />
+        </ShoppingAssistantProvider>
        </WishlistProvider>
       </CartProvider>
       </AuthProvider>

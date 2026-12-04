@@ -6,7 +6,6 @@ import com.shopverse.product.entity.Product;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,10 +24,9 @@ public interface InventoryRepository
 
     @Query("""
         select p from Inventory i join i.product p
-        where i.availableQuantity > 0 and p.category = :category and p.id <> :excludedId
-        order by coalesce(p.rating, 0) desc, p.id
+        where i.availableQuantity > 0 and lower(p.category) = lower(:category) and p.id <> :excludedId
         """)
-    List<Product> findRelatedProducts(String category, Long excludedId, Pageable pageable);
+    List<Product> findRelatedProducts(String category, Long excludedId);
 
     List<Inventory> findAllByAvailableQuantityLessThanEqualOrderByAvailableQuantityAsc(
             Integer quantity

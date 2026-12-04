@@ -24,6 +24,8 @@ const paths = {
   pause: "M9 5v14m6-14v14",
   play: "m8 5 12 7-12 7Z",
   bag: "M5 8h14l1 13H4L5 8Zm4 1V6a3 3 0 1 1 6 0v3",
+  arrowUp: "M12 19V5m-6 6 6-6 6 6",
+  close: "m6 6 12 12M18 6 6 18",
   trash: "M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5",
 };
 

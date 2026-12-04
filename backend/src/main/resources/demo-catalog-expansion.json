@@ -1,0 +1,655 @@
+[
+  {
+    "name": "iPhone 13 Pro",
+    "category": "Smartphones",
+    "description": "The iPhone 13 Pro is a cutting-edge smartphone with a powerful camera system, high-performance chip, and stunning display. It offers advanced features for users who demand top-notch technology.",
+    "price": 93499.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/3.webp"
+    ],
+    "stock": 56,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A15 Bionic",
+      "Display": "6.1-inch OLED with up to 120 Hz",
+      "Rear camera": "Triple 12 MP camera system",
+      "Authentication": "Face ID",
+      "Charging port": "Lightning",
+      "Storage": "128 GB, 256 GB, 512 GB or 1 TB"
+    }
+  },
+  {
+    "name": "iPhone 13 Pro – 128 GB",
+    "category": "Smartphones",
+    "description": "iPhone 13 Pro configured with 128 GB of storage. The iPhone 13 Pro is a cutting-edge smartphone with a powerful camera system, high-performance chip, and stunning display. It offers advanced features for users who demand top-notch technology.",
+    "price": 54990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/3.webp"
+    ],
+    "stock": 2,
+    "rating": 4.6,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A15 Bionic",
+      "Display": "6.1-inch OLED with up to 120 Hz",
+      "Rear camera": "Triple 12 MP camera system",
+      "Authentication": "Face ID",
+      "Charging port": "Lightning",
+      "Storage": "128 GB"
+    }
+  },
+  {
+    "name": "iPhone 13 Pro – 256 GB",
+    "category": "Smartphones",
+    "description": "iPhone 13 Pro configured with 256 GB of storage. The iPhone 13 Pro is a cutting-edge smartphone with a powerful camera system, high-performance chip, and stunning display. It offers advanced features for users who demand top-notch technology.",
+    "price": 59990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/3.webp"
+    ],
+    "stock": 8,
+    "rating": 4.7,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A15 Bionic",
+      "Display": "6.1-inch OLED with up to 120 Hz",
+      "Rear camera": "Triple 12 MP camera system",
+      "Authentication": "Face ID",
+      "Charging port": "Lightning",
+      "Storage": "256 GB"
+    }
+  },
+  {
+    "name": "iPhone 13 Pro – 512 GB",
+    "category": "Smartphones",
+    "description": "iPhone 13 Pro configured with 512 GB of storage. The iPhone 13 Pro is a cutting-edge smartphone with a powerful camera system, high-performance chip, and stunning display. It offers advanced features for users who demand top-notch technology.",
+    "price": 66990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/3.webp"
+    ],
+    "stock": 0,
+    "rating": 4.5,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A15 Bionic",
+      "Display": "6.1-inch OLED with up to 120 Hz",
+      "Rear camera": "Triple 12 MP camera system",
+      "Authentication": "Face ID",
+      "Charging port": "Lightning",
+      "Storage": "512 GB"
+    }
+  },
+  {
+    "name": "iPhone 13 Pro – 1 TB",
+    "category": "Smartphones",
+    "description": "iPhone 13 Pro configured with 1 TB of storage. The iPhone 13 Pro is a cutting-edge smartphone with a powerful camera system, high-performance chip, and stunning display. It offers advanced features for users who demand top-notch technology.",
+    "price": 74990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/3.webp"
+    ],
+    "stock": 1,
+    "rating": 4.8,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A15 Bionic",
+      "Display": "6.1-inch OLED with up to 120 Hz",
+      "Rear camera": "Triple 12 MP camera system",
+      "Authentication": "Face ID",
+      "Charging port": "Lightning",
+      "Storage": "1 TB"
+    }
+  },
+  {
+    "name": "iPhone 5s",
+    "category": "Smartphones",
+    "description": "The iPhone 5s is a classic smartphone known for its compact design and advanced features during its release. While it's an older model, it still provides a reliable user experience.",
+    "price": 16999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/3.webp"
+    ],
+    "stock": 25,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A7",
+      "Display": "4-inch Retina display (1136 × 640)",
+      "Authentication": "Touch ID",
+      "Charging port": "Lightning",
+      "Storage": "16 GB, 32 GB or 64 GB"
+    }
+  },
+  {
+    "name": "iPhone 5s – 16 GB",
+    "category": "Smartphones",
+    "description": "iPhone 5s configured with 16 GB of storage. The iPhone 5s is a classic smartphone known for its compact design and advanced features during its release. While it's an older model, it still provides a reliable user experience.",
+    "price": 12990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/3.webp"
+    ],
+    "stock": 3,
+    "rating": 3.8,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A7",
+      "Display": "4-inch Retina display (1136 × 640)",
+      "Authentication": "Touch ID",
+      "Charging port": "Lightning",
+      "Storage": "16 GB"
+    }
+  },
+  {
+    "name": "iPhone 5s – 32 GB",
+    "category": "Smartphones",
+    "description": "iPhone 5s configured with 32 GB of storage. The iPhone 5s is a classic smartphone known for its compact design and advanced features during its release. While it's an older model, it still provides a reliable user experience.",
+    "price": 14990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/3.webp"
+    ],
+    "stock": 7,
+    "rating": 4.1,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A7",
+      "Display": "4-inch Retina display (1136 × 640)",
+      "Authentication": "Touch ID",
+      "Charging port": "Lightning",
+      "Storage": "32 GB"
+    }
+  },
+  {
+    "name": "iPhone 5s – 64 GB",
+    "category": "Smartphones",
+    "description": "iPhone 5s configured with 64 GB of storage. The iPhone 5s is a classic smartphone known for its compact design and advanced features during its release. While it's an older model, it still provides a reliable user experience.",
+    "price": 17990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/3.webp"
+    ],
+    "stock": 0,
+    "rating": 4.2,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A7",
+      "Display": "4-inch Retina display (1136 × 640)",
+      "Authentication": "Touch ID",
+      "Charging port": "Lightning",
+      "Storage": "64 GB"
+    }
+  },
+  {
+    "name": "iPhone X",
+    "category": "Smartphones",
+    "description": "The iPhone X is a flagship smartphone featuring a bezel-less OLED display, facial recognition technology (Face ID), and impressive performance. It represents a milestone in iPhone design and innovation.",
+    "price": 76499.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/3.webp"
+    ],
+    "stock": 37,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A11 Bionic",
+      "Display": "5.8-inch OLED",
+      "Authentication": "Face ID",
+      "Rear camera": "Dual 12 MP wide and telephoto cameras",
+      "Storage": "64 GB or 256 GB"
+    }
+  },
+  {
+    "name": "iPhone X – 64 GB",
+    "category": "Smartphones",
+    "description": "iPhone X configured with 64 GB of storage. The iPhone X is a flagship smartphone featuring a bezel-less OLED display, facial recognition technology (Face ID), and impressive performance. It represents a milestone in iPhone design and innovation.",
+    "price": 25990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/3.webp"
+    ],
+    "stock": 3,
+    "rating": 4.2,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A11 Bionic",
+      "Display": "5.8-inch OLED",
+      "Authentication": "Face ID",
+      "Rear camera": "Dual 12 MP wide and telephoto cameras",
+      "Storage": "64 GB"
+    }
+  },
+  {
+    "name": "iPhone X – 256 GB",
+    "category": "Smartphones",
+    "description": "iPhone X configured with 256 GB of storage. The iPhone X is a flagship smartphone featuring a bezel-less OLED display, facial recognition technology (Face ID), and impressive performance. It represents a milestone in iPhone design and innovation.",
+    "price": 29990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/3.webp"
+    ],
+    "stock": 9,
+    "rating": 4.4,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A11 Bionic",
+      "Display": "5.8-inch OLED",
+      "Authentication": "Face ID",
+      "Rear camera": "Dual 12 MP wide and telephoto cameras",
+      "Storage": "256 GB"
+    }
+  },
+  {
+    "name": "iPhone 6",
+    "category": "Smartphones",
+    "description": "The iPhone 6 is a stylish and capable smartphone with a larger display and improved performance. It introduced new features and design elements, making it a popular choice in its time.",
+    "price": 25499.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/3.webp"
+    ],
+    "stock": 60,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A8",
+      "Display": "4.7-inch Retina HD display (1334 × 750)",
+      "Authentication": "Touch ID",
+      "Charging port": "Lightning",
+      "Storage": "16 GB or 64 GB among available model options"
+    }
+  },
+  {
+    "name": "iPhone 6 – 16 GB",
+    "category": "Smartphones",
+    "description": "iPhone 6 configured with 16 GB of storage. The iPhone 6 is a stylish and capable smartphone with a larger display and improved performance. It introduced new features and design elements, making it a popular choice in its time.",
+    "price": 13990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/3.webp"
+    ],
+    "stock": 4,
+    "rating": 3.9,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A8",
+      "Display": "4.7-inch Retina HD display (1334 × 750)",
+      "Authentication": "Touch ID",
+      "Charging port": "Lightning",
+      "Storage": "16 GB"
+    }
+  },
+  {
+    "name": "iPhone 6 – 64 GB",
+    "category": "Smartphones",
+    "description": "iPhone 6 configured with 64 GB of storage. The iPhone 6 is a stylish and capable smartphone with a larger display and improved performance. It introduced new features and design elements, making it a popular choice in its time.",
+    "price": 17990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/3.webp"
+    ],
+    "stock": 10,
+    "rating": 4,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Smartphone",
+      "Processor": "Apple A8",
+      "Display": "4.7-inch Retina HD display (1334 × 750)",
+      "Authentication": "Touch ID",
+      "Charging port": "Lightning",
+      "Storage": "64 GB"
+    }
+  },
+  {
+    "name": "Realme C35",
+    "category": "Smartphones",
+    "description": "The Realme C35 is a budget-friendly smartphone with a focus on providing essential features for everyday use. It offers a reliable performance and user-friendly experience.",
+    "price": 12749.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/3.webp"
+    ],
+    "stock": 48,
+    "specifications": {
+      "Brand": "Realme",
+      "Product type": "Smartphone",
+      "Processor": "Unisoc T616",
+      "Display": "6.6-inch FHD+ (2408 × 1080)",
+      "Battery": "5,000 mAh typical capacity",
+      "Wired charging": "18 W",
+      "Rear camera": "50 MP main camera",
+      "Charging port": "USB-C",
+      "Memory": "4 GB or 6 GB",
+      "Storage": "64 GB or 128 GB"
+    }
+  },
+  {
+    "name": "Realme C35 – 64 GB",
+    "category": "Smartphones",
+    "description": "Realme C35 configured with 64 GB of storage. The Realme C35 is a budget-friendly smartphone with a focus on providing essential features for everyday use. It offers a reliable performance and user-friendly experience.",
+    "price": 11490,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/3.webp"
+    ],
+    "stock": 4,
+    "rating": 4.1,
+    "specifications": {
+      "Brand": "Realme",
+      "Product type": "Smartphone",
+      "Processor": "Unisoc T616",
+      "Display": "6.6-inch FHD+ (2408 × 1080)",
+      "Battery": "5,000 mAh typical capacity",
+      "Wired charging": "18 W",
+      "Rear camera": "50 MP main camera",
+      "Charging port": "USB-C",
+      "Memory": "4 GB",
+      "Storage": "64 GB"
+    }
+  },
+  {
+    "name": "Realme C35 – 128 GB",
+    "category": "Smartphones",
+    "description": "Realme C35 configured with 128 GB of storage. The Realme C35 is a budget-friendly smartphone with a focus on providing essential features for everyday use. It offers a reliable performance and user-friendly experience.",
+    "price": 12990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/1.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/2.webp",
+      "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/3.webp"
+    ],
+    "stock": 12,
+    "rating": 4.3,
+    "specifications": {
+      "Brand": "Realme",
+      "Product type": "Smartphone",
+      "Processor": "Unisoc T616",
+      "Display": "6.6-inch FHD+ (2408 × 1080)",
+      "Battery": "5,000 mAh typical capacity",
+      "Wired charging": "18 W",
+      "Rear camera": "50 MP main camera",
+      "Charging port": "USB-C",
+      "Memory": "6 GB",
+      "Storage": "128 GB"
+    }
+  },
+  {
+    "name": "Apple MacBook Pro 14 Inch Space Grey",
+    "category": "Laptops",
+    "description": "The MacBook Pro 14 Inch in Space Grey is a powerful and sleek laptop, featuring Apple's M1 Pro chip for exceptional performance and a stunning Retina display.",
+    "price": 169999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/1.webp",
+      "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/2.webp",
+      "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/3.webp"
+    ],
+    "stock": 24,
+    "color": "Gray",
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Laptop",
+      "Processor": "Apple M1 Pro",
+      "Display": "14.2-inch Liquid Retina XDR with up to 120 Hz",
+      "Ports": "Three Thunderbolt 4 ports, HDMI, SDXC and MagSafe 3",
+      "Memory": "16 GB or 32 GB unified memory",
+      "Storage": "512 GB SSD or configurable higher capacities"
+    }
+  },
+  {
+    "name": "Apple MacBook Pro 14 Inch Space Grey – 512 GB",
+    "category": "Laptops",
+    "description": "Apple MacBook Pro 14 Inch Space Grey configured with 512 GB of storage. The MacBook Pro 14 Inch in Space Grey is a powerful and sleek laptop, featuring Apple's M1 Pro chip for exceptional performance and a stunning Retina display.",
+    "price": 149990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/1.webp",
+      "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/2.webp",
+      "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/3.webp"
+    ],
+    "stock": 2,
+    "color": "Gray",
+    "rating": 4.7,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Laptop",
+      "Processor": "Apple M1 Pro",
+      "Display": "14.2-inch Liquid Retina XDR with up to 120 Hz",
+      "Ports": "Three Thunderbolt 4 ports, HDMI, SDXC and MagSafe 3",
+      "Memory": "16 GB",
+      "Storage": "512 GB"
+    }
+  },
+  {
+    "name": "Apple MacBook Pro 14 Inch Space Grey – 1 TB",
+    "category": "Laptops",
+    "description": "Apple MacBook Pro 14 Inch Space Grey configured with 1 TB of storage. The MacBook Pro 14 Inch in Space Grey is a powerful and sleek laptop, featuring Apple's M1 Pro chip for exceptional performance and a stunning Retina display.",
+    "price": 179990,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/1.webp",
+      "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/2.webp",
+      "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/3.webp"
+    ],
+    "stock": 6,
+    "color": "Gray",
+    "rating": 4.9,
+    "specifications": {
+      "Brand": "Apple",
+      "Product type": "Laptop",
+      "Processor": "Apple M1 Pro",
+      "Display": "14.2-inch Liquid Retina XDR with up to 120 Hz",
+      "Ports": "Three Thunderbolt 4 ports, HDMI, SDXC and MagSafe 3",
+      "Memory": "16 GB",
+      "Storage": "1 TB"
+    }
+  },
+  {
+    "name": "Generic Motorcycle",
+    "category": "Motorcycles",
+    "description": "The Generic Motorcycle is a versatile and reliable bike suitable for various riding preferences. With a balanced design, it provides a comfortable and efficient riding experience.",
+    "price": 339999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/motorcycle/generic-motorcycle/1.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/generic-motorcycle/2.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/generic-motorcycle/3.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/generic-motorcycle/4.webp"
+    ],
+    "stock": 0,
+    "specifications": {
+      "Brand": "Generic Motors",
+      "Product type": "Motorcycle"
+    }
+  },
+  {
+    "name": "Kawasaki Z800",
+    "category": "Motorcycles",
+    "description": "The Kawasaki Z800 is a powerful and agile sportbike known for its striking design and performance. It's equipped with advanced features, making it a favorite among motorcycle enthusiasts.",
+    "price": 764999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/motorcycle/kawasaki-z800/1.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/kawasaki-z800/2.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/kawasaki-z800/3.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/kawasaki-z800/4.webp"
+    ],
+    "stock": 2,
+    "specifications": {
+      "Brand": "Kawasaki",
+      "Product type": "Motorcycle"
+    }
+  },
+  {
+    "name": "MotoGP CI.H1",
+    "category": "Motorcycles",
+    "description": "The MotoGP CI.H1 is a high-performance motorcycle inspired by MotoGP racing technology. It offers cutting-edge features and precision engineering for an exhilarating riding experience.",
+    "price": 1274999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/motorcycle/motogp-ci.h1/1.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/motogp-ci.h1/2.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/motogp-ci.h1/3.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/motogp-ci.h1/4.webp"
+    ],
+    "stock": 4,
+    "specifications": {
+      "Brand": "MotoGP",
+      "Product type": "Motorcycle"
+    }
+  },
+  {
+    "name": "Scooter Motorcycle",
+    "category": "Motorcycles",
+    "description": "The Scooter Motorcycle is a practical and fuel-efficient bike ideal for urban commuting. It features a step-through design and user-friendly controls for easy maneuverability.",
+    "price": 254999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/motorcycle/scooter-motorcycle/1.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/scooter-motorcycle/2.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/scooter-motorcycle/3.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/scooter-motorcycle/4.webp"
+    ],
+    "stock": 8,
+    "specifications": {
+      "Brand": "ScootMaster",
+      "Product type": "Motorcycle"
+    }
+  },
+  {
+    "name": "Sportbike Motorcycle",
+    "category": "Motorcycles",
+    "description": "The Sportbike Motorcycle is designed for speed and agility, with a sleek and aerodynamic profile. It's suitable for riders looking for a dynamic and thrilling riding experience.",
+    "price": 637499.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/motorcycle/sportbike-motorcycle/1.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/sportbike-motorcycle/2.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/sportbike-motorcycle/3.webp",
+      "https://cdn.dummyjson.com/product-images/motorcycle/sportbike-motorcycle/4.webp"
+    ],
+    "stock": 15,
+    "specifications": {
+      "Brand": "SpeedMaster",
+      "Product type": "Motorcycle"
+    }
+  },
+  {
+    "name": "300 Touring",
+    "category": "Vehicles",
+    "description": "The 300 Touring is a stylish and comfortable sedan, known for its luxurious features and smooth performance.",
+    "price": 2464999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/vehicle/300-touring/1.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/300-touring/2.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/300-touring/3.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/300-touring/4.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/300-touring/5.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/300-touring/6.webp"
+    ],
+    "stock": 0,
+    "specifications": {
+      "Brand": "Chrysler",
+      "Product type": "Car"
+    }
+  },
+  {
+    "name": "Charger SXT RWD",
+    "category": "Vehicles",
+    "description": "The Charger SXT RWD is a powerful and sporty rear-wheel-drive sedan, offering a blend of performance and practicality.",
+    "price": 2804999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/vehicle/charger-sxt-rwd/1.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/charger-sxt-rwd/2.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/charger-sxt-rwd/3.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/charger-sxt-rwd/4.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/charger-sxt-rwd/5.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/charger-sxt-rwd/6.webp"
+    ],
+    "stock": 2,
+    "specifications": {
+      "Brand": "Dodge",
+      "Product type": "Car"
+    }
+  },
+  {
+    "name": "Dodge Hornet GT Plus",
+    "category": "Vehicles",
+    "description": "The Dodge Hornet GT Plus is a compact and agile hatchback, perfect for urban driving with a touch of sportiness.",
+    "price": 2124999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/vehicle/dodge-hornet-gt-plus/1.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/dodge-hornet-gt-plus/2.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/dodge-hornet-gt-plus/3.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/dodge-hornet-gt-plus/4.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/dodge-hornet-gt-plus/5.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/dodge-hornet-gt-plus/6.webp"
+    ],
+    "stock": 4,
+    "specifications": {
+      "Brand": "Dodge",
+      "Product type": "Car"
+    }
+  },
+  {
+    "name": "Durango SXT RWD",
+    "category": "Vehicles",
+    "description": "The Durango SXT RWD is a spacious and versatile SUV, known for its strong performance and family-friendly features.",
+    "price": 3144999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/vehicle/durango-sxt-rwd/1.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/durango-sxt-rwd/2.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/durango-sxt-rwd/3.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/durango-sxt-rwd/4.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/durango-sxt-rwd/5.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/durango-sxt-rwd/6.webp"
+    ],
+    "stock": 8,
+    "specifications": {
+      "Brand": "Dodge",
+      "Product type": "Car"
+    }
+  },
+  {
+    "name": "Pacifica Touring",
+    "category": "Vehicles",
+    "description": "The Pacifica Touring is a stylish and well-equipped minivan, offering comfort and convenience for family journeys.",
+    "price": 2719999.15,
+    "imageUrls": [
+      "https://cdn.dummyjson.com/product-images/vehicle/pacifica-touring/1.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/pacifica-touring/2.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/pacifica-touring/3.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/pacifica-touring/4.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/pacifica-touring/5.webp",
+      "https://cdn.dummyjson.com/product-images/vehicle/pacifica-touring/6.webp"
+    ],
+    "stock": 15,
+    "specifications": {
+      "Brand": "Chrysler",
+      "Product type": "Car"
+    }
+  }
+]

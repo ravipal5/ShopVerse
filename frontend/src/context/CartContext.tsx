@@ -22,8 +22,8 @@ interface CartContextType {
   cartLoading: boolean;
   cartUnavailable: boolean;
   addToCart: (product: Product) => Promise<boolean>;
-  updateQuantity: (productId: number, change: number) => void;
-  removeFromCart: (productId: number) => void;
+  updateQuantity: (productId: number, change: number) => Promise<boolean>;
+  removeFromCart: (productId: number) => Promise<boolean>;
   refreshCart: () => Promise<boolean>;
   flushCart: () => Promise<void>;
 }
@@ -231,9 +231,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return added;
   }
 
-  function updateQuantity(productId: number, change: number) {
+  async function updateQuantity(productId: number, change: number) {
     if (userId != null) {
-      void modifyAccount(async (session) => {
+      return modifyAccount(async (session) => {
         const item = session.cart?.items.find((entry) => entry.product.id === productId);
         if (!item || !change) return false;
         const count = Math.min(Math.abs(change), 5);
@@ -241,29 +241,33 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const removes = change < 0 ? item.unitIds.slice(-count) : [];
         const updated = await changeCart(session, adds, removes);
         if (adds.some(({ id }) => updated.items.some((entry) => entry.unitIds.includes(id)))) recordProductInteraction(productId, "CART_ADD");
-        return true;
+        return (updated.items.find((entry) => entry.product.id === productId)?.quantity ?? 0)
+          === Math.max(0, item.quantity + change);
       });
-      return;
     }
+    let applied = false;
     updateGuest((previous) => ({
       ...previous,
       items: previous.items.flatMap((item) => {
         if (item.product.id !== productId) return [item];
         const quantity = change > 0 ? Math.max(item.quantity, Math.min(item.quantity + change, maxProductQuantity(item.product)))
           : Math.max(0, item.quantity + change);
+        applied = quantity === Math.max(0, item.quantity + change);
         const unitIds = item.unitIds.slice(0, quantity);
         while (unitIds.length < quantity) unitIds.push(crypto.randomUUID());
         return quantity > 0 ? [{ ...item, quantity, unitIds }] : [];
       }),
     }));
+    return applied;
   }
 
-  function removeFromCart(productId: number) {
+  async function removeFromCart(productId: number) {
     if (userId != null) {
-      void modifyAccount(async (session) => {
+      return modifyAccount(async (session) => {
         const item = session.cart?.items.find((entry) => entry.product.id === productId);
-        if (item) await changeCart(session, [], item.unitIds);
-        return Boolean(item);
+        if (!item) return false;
+        const updated = await changeCart(session, [], item.unitIds);
+        return !updated.items.some((entry) => entry.product.id === productId);
       });
     } else {
       const reserved = new Set(guest.pending.flatMap((order) => order.unitIds));
@@ -272,6 +276,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         items: withoutUnits(previous.items, new Set(previous.items.find((item) => item.product.id === productId)
           ?.unitIds.filter((id) => !reserved.has(id)))),
       }));
+      return true;
     }
   }
 

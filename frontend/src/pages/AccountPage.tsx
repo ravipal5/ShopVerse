@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import { useAccountRevision } from "../context/useAccountRevision";
 import { getAccountData, updateAccountData, type SavedAddress } from "../services/orderService";
 import Icon from "../components/Icon";
 import AccountSecurity from "../components/AccountSecurity";
@@ -37,6 +38,11 @@ const links = [
 ] as const;
 
 export default function AccountPage() {
+  const revision = useAccountRevision();
+  return <AccountContent key={revision} />;
+}
+
+function AccountContent() {
   const { section } = useParams();
   const { user, logout } = useAuth();
   const { flushCart } = useCart();

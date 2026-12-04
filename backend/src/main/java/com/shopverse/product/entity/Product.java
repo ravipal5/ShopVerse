@@ -9,8 +9,11 @@ import jakarta.validation.constraints.Size;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.Formula;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Entity
 @Table(name = "products")
@@ -48,6 +51,9 @@ public class Product {
     @Size(max = 40)
     private String color;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    private Map<String, String> specifications;
+
     @Formula("(select coalesce(max(stock.available_quantity), 0) from inventory stock where stock.product_id = id)")
     private int availableQuantity;
 
@@ -64,6 +70,10 @@ public class Product {
     public String getColor() { return color; }
     public int getAvailableQuantity() { return availableQuantity; }
     public void setColor(String color) { this.color = color == null || color.isBlank() ? null : color.strip(); }
+    public Map<String, String> getSpecifications() { return specifications == null ? Map.of() : Map.copyOf(specifications); }
+    public void setSpecifications(Map<String, String> specifications) {
+        this.specifications = specifications == null || specifications.isEmpty() ? null : Map.copyOf(specifications);
+    }
     public List<String> getGalleryImages() { return galleryImages; }
     public void setGalleryImages(List<String> images) {
         galleryImages.clear();

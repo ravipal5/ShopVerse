@@ -3,10 +3,15 @@ import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import Icon from "./Icon";
+import ShopVerseLogo from "./ShopVerseLogo";
 
 type HeaderProps = {
   searchTerm: string;
   onSearchChange: (value: string) => void;
+  onSearchSubmit?: () => void;
+  onAssistant?: () => void;
+  suggestions?: string[];
+  onSearchSuggestion?: (value: string) => void;
 };
 
 const profileLinks = [
@@ -21,13 +26,14 @@ const profileLinks = [
 const topAction = "min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium text-white hover:bg-white/10";
 const menuAction = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-800 hover:bg-[#f2f3ed]";
 
-export default function Header({ searchTerm, onSearchChange }: HeaderProps) {
+export default function Header({ searchTerm, onSearchChange, onSearchSubmit, onAssistant, suggestions, onSearchSuggestion }: HeaderProps) {
   const { cart, flushCart } = useCart();
   const { user, isLoading, logout } = useAuth();
   const profile = useRef<HTMLDetailsElement>(null);
   const togglePointer = useRef("");
   const [logoutError, setLogoutError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
 
   function closeMenu() {
@@ -60,25 +66,43 @@ export default function Header({ searchTerm, onSearchChange }: HeaderProps) {
   return (
     <header className="relative z-30 bg-[#12342b] text-white">
       <div className="mx-auto grid max-w-[100rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 px-3 py-3 sm:px-6 lg:grid-cols-[auto_minmax(16rem,1fr)_auto] lg:gap-x-8 lg:py-4">
-        <Link to="/" className="col-start-1 row-start-1 inline-flex w-fit min-w-0 items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#e2efad] text-[#12342b]"><Icon name="bag" className="size-4.5" /></span>
+        <Link to="/" onClick={() => { if (searchTerm.trim()) onSearchSubmit?.(); }}
+          className="col-start-1 row-start-1 inline-flex w-fit min-w-0 items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
+          <ShopVerseLogo />
           ShopVerse
         </Link>
 
-        <form role="search" onSubmit={(event) => {
+        <form role="search" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setShowSuggestions(false); }}
+          onKeyDown={(event) => { if (event.key === "Escape") setShowSuggestions(false); }} onSubmit={(event) => {
           event.preventDefault();
+          setShowSuggestions(false);
+          onSearchSubmit?.();
           document.getElementById("catalog-heading")?.scrollIntoView({ block: "start" });
-        }} className="col-span-2 col-start-1 row-start-2 flex min-w-0 items-center rounded-lg bg-white p-1 text-slate-950 ring-1 ring-white/20 focus-within:ring-2 focus-within:ring-[#e2efad] lg:col-span-1 lg:col-start-2 lg:row-start-1">
+        }} className="relative col-span-2 col-start-1 row-start-2 flex min-w-0 items-center rounded-lg bg-white p-1 text-slate-950 ring-1 ring-white/20 focus-within:ring-2 focus-within:ring-[#e2efad] lg:col-span-1 lg:col-start-2 lg:row-start-1">
           <label className="sr-only" htmlFor="shop-search">Search products</label>
           <input id="shop-search" type="search" value={searchTerm}
-            onChange={(event) => onSearchChange(event.target.value)} placeholder="Search products or categories"
+            onFocus={() => setShowSuggestions(true)}
+            onChange={(event) => { setShowSuggestions(true); onSearchChange(event.target.value); }} placeholder="Search products or categories"
             className="h-10 min-w-0 flex-1 rounded-md px-2.5 text-sm outline-none sm:px-4" />
           <button type="submit" aria-label="Search" className="inline-flex h-10 min-w-11 items-center justify-center gap-2 rounded-md bg-[#e2efad] px-2.5 text-sm font-semibold text-[#12342b] hover:bg-[#d3e592] sm:px-4">
             <Icon name="search" className="size-4.5" /><span className="hidden sm:inline">Search</span>
           </button>
+          {showSuggestions && Boolean(suggestions?.length) && <ul aria-label="Search suggestions"
+            className="absolute inset-x-0 top-[calc(100%+0.4rem)] z-40 rounded-xl border border-[#dbe5dc] bg-white p-1.5 shadow-lg">
+            {suggestions?.map((suggestion) => <li key={suggestion}>
+              <button type="button" onClick={() => { setShowSuggestions(false); onSearchSuggestion?.(suggestion); }}
+                className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-[#183e34] hover:bg-[#edf3ec]">
+                <Icon name="search" className="size-4" /> {suggestion}
+              </button>
+            </li>)}
+          </ul>}
         </form>
 
         <nav aria-label="Shop navigation" className="col-start-2 row-start-1 flex items-center gap-0.5 lg:col-start-3">
+          {onAssistant && <button type="button" onClick={onAssistant} aria-label="Open AI Assistant"
+            className={`inline-flex ${topAction}`}>
+            <ShopVerseLogo className="size-7" /><span className="hidden xl:inline">AI Assistant</span>
+          </button>}
           {!isLoading && (
             <details ref={profile} className="relative"
               onPointerEnter={(event) => {

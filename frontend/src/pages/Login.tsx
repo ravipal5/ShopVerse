@@ -4,6 +4,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import MobileSignIn from "../components/MobileSignIn";
 import { AccountEmailInput } from "../components/ContactInputs";
+import ShopVerseLogo from "../components/ShopVerseLogo";
 
 
 function Login() {
@@ -98,8 +99,8 @@ const location = useLocation();
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-12">
       <div className="mx-auto max-w-md rounded-2xl bg-white p-8 shadow-lg">
-        <Link to="/" className="text-2xl font-bold text-blue-700">
-          ShopVerse
+        <Link to="/" className="inline-flex items-center gap-2 text-2xl font-bold text-[#12342b]">
+          <ShopVerseLogo /> ShopVerse
         </Link>
 
         <h1 className="mt-6 text-3xl font-bold text-slate-900">

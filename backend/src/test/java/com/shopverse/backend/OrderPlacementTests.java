@@ -11,6 +11,8 @@ import com.shopverse.order.entity.OrderStatus;
 import com.shopverse.order.controller.RazorpayWebhookController;
 import com.shopverse.product.entity.Product;
 import com.shopverse.product.repository.ProductRepository;
+import com.shopverse.recommendation.ProductInteraction;
+import com.shopverse.recommendation.RecommendationService;
 import com.shopverse.user.entity.User;
 import com.shopverse.user.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -63,6 +65,7 @@ class OrderPlacementTests {
     @Autowired private InventoryRepository inventory;
     @Autowired private EntityManager entityManager;
     @Autowired private ProductRepository products;
+    @Autowired private RecommendationService recommendations;
     @Autowired private UserRepository users;
     @Autowired private WebApplicationContext webContext;
     @Autowired private Filter springSecurityFilterChain;
@@ -337,6 +340,11 @@ class OrderPlacementTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.id == " + relatedProduct.getId() + ")]").isNotEmpty())
             .andExpect(jsonPath("$[?(@.id == " + outOfStockProduct.getId() + ")]").isEmpty());
+        mvc.perform(get("/api/products/{id}/related", product.getId()).param("includeUnavailable", "true"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == " + relatedProduct.getId() + ")]").isNotEmpty())
+            .andExpect(jsonPath("$[?(@.id == " + outOfStockProduct.getId() + ")]").isNotEmpty())
+            .andExpect(jsonPath("$[?(@.id == " + product.getId() + ")]").isEmpty());
         String orderBody = """
             {"requestId":"%s","fullName":"Checkout Test","address":"Test address",
              "city":"Test city","pincode":"110001","phone":"9000000000","state":"Delhi","saveAddress":true,
@@ -496,19 +504,49 @@ class OrderPlacementTests {
             .andExpect(jsonPath("$.total").value(1))
             .andExpect(jsonPath("$.average").value(5))
             .andExpect(jsonPath("$.canReview").value(false))
+            .andExpect(jsonPath("$.ownReview").doesNotExist())
             .andExpect(jsonPath("$.reviews[0].comment").value("Product arrived as expected"))
             .andExpect(jsonPath("$.reviews[0].email").doesNotExist());
+        var ownerFeed = mvc.perform(get("/api/products/{id}/reviews", product.getId()).session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.ownReview.comment").value("Product arrived as expected")).andReturn();
+        Number reviewId = JsonPath.read(ownerFeed.getResponse().getContentAsString(), "$.ownReview.id");
+        var visitor = customer();
+        visitor.setPasswordHash(passwordEncoder.encode(password));
+        var visitorLogin = mvc.perform(post("/api/auth/login").cookie(orderCookie).header("X-XSRF-TOKEN", orderToken)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"email":"%s","password":"%s"}
+                    """.formatted(visitor.getEmail(), password))).andExpect(status().isOk()).andReturn();
+        var visitorSession = (MockHttpSession) visitorLogin.getRequest().getSession(false);
+        mvc.perform(get("/api/products/{id}/reviews", product.getId()).session(visitorSession))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.ownReview").doesNotExist());
+        var visitorCsrf = mvc.perform(get("/api/auth/csrf").session(visitorSession)).andReturn().getResponse();
+        mvc.perform(put("/api/products/{id}/reviews", product.getId()).session(visitorSession)
+                .cookie(visitorCsrf.getCookie("XSRF-TOKEN"))
+                .header("X-XSRF-TOKEN", (String) JsonPath.read(visitorCsrf.getContentAsString(), "$.token"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":1,\"comment\":\"Attempted edit\"}"))
+            .andExpect(status().isForbidden());
+        mvc.perform(put("/api/products/{id}/reviews", product.getId()).session(session).cookie(orderCookie)
+                .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rating\":4,\"comment\":\"Updated by the original reviewer\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(reviewId.intValue()));
+        mvc.perform(get("/api/products/{id}/reviews", product.getId()).session(session))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.ownReview.rating").value(4));
 
         mvc.perform(get("/api/recommendations").session(session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.personalized").value(true))
             .andExpect(jsonPath("$.products[0].id").value(relatedProduct.getId()))
+            .andExpect(jsonPath("$.products[?(@.category != 'Test')]").isEmpty())
+            .andExpect(jsonPath("$.purchasedProductIds[0]").value(product.getId().intValue()))
             .andExpect(jsonPath("$.products[?(@.id == " + product.getId() + ")]").isEmpty())
             .andExpect(jsonPath("$.products[?(@.id == " + outOfStockProduct.getId() + ")]").isEmpty());
 
         mvc.perform(get("/api/recommendations"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.personalized").value(false))
+            .andExpect(jsonPath("$.purchasedProductIds").isEmpty())
             .andExpect(jsonPath("$.products[?(@.id == " + outOfStockProduct.getId() + ")]").isEmpty());
 
         var otherLogin = mvc.perform(post("/api/auth/login").cookie(orderCookie).header("X-XSRF-TOKEN", orderToken)
@@ -566,6 +604,80 @@ class OrderPlacementTests {
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertEquals(1, inventory.findByProduct_Id(product.getId()).orElseThrow().getAvailableQuantity());
         assertTrue(orders.findByUser_IdAndRequestId(user.getId(), request.requestId().toString()).isEmpty());
+    }
+
+    @Test
+    void productFinderRanksCatalogMatchesWithinBudgetAndStock() throws Exception {
+        var best = stockedProduct(2);
+        best.setDescription("Wireless headphones with microphone");
+        var second = stockedProduct(1);
+        second.setDescription("Wireless headphones");
+        var expensive = stockedProduct(1);
+        expensive.setPrice(new BigDecimal("30.00"));
+        expensive.setDescription(best.getDescription());
+        stockedProduct(0).setDescription(best.getDescription());
+        var otherCategory = stockedProduct(2);
+        otherCategory.setCategory("Other");
+        otherCategory.setDescription(best.getDescription());
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(get("/api/product-finder").param("category", "Test")
+                .param("budget", "12.50").param("query", "WIRELESS microphone"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].product.id").value(best.getId().intValue()))
+            .andExpect(jsonPath("$[0].matchedTerms[1]").value("microphone"))
+            .andExpect(jsonPath("$[1].product.id").value(second.getId().intValue()));
+        mvc.perform(get("/api/product-finder").param("category", "Test").param("budget", "-1"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/product-finder").param("category", "Test").param("query", "unmatchedterm"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void phoneFinderRequiresDocumentedFeaturesAndPersonalizesOnlyWithOptIn() throws Exception {
+        var cheaper = stockedProduct(1);
+        var preferred = stockedProduct(1);
+        for (var phone : List.of(cheaper, preferred)) {
+            phone.setCategory("Smartphones");
+            phone.setDescription("OLED display with facial recognition");
+        }
+        cheaper.setPrice(new BigDecimal("0.75"));
+        preferred.setPrice(new BigDecimal("1.00"));
+        var unavailable = stockedProduct(0);
+        unavailable.setCategory("Smartphones");
+        unavailable.setDescription(preferred.getDescription());
+        unavailable.setPrice(new BigDecimal("0.51"));
+        var user = customer();
+        String password = "Finder-test-password-123";
+        user.setPasswordHash(passwordEncoder.encode(password));
+        recommendations.recordInteraction(user.getEmail(), preferred.getId(), ProductInteraction.Type.CART_ADD);
+        entityManager.flush();
+        entityManager.clear();
+
+        var csrf = mvc.perform(get("/api/auth/csrf")).andReturn().getResponse();
+        String token = JsonPath.read(csrf.getContentAsString(), "$.token");
+        var login = mvc.perform(post("/api/auth/login").cookie(csrf.getCookie("XSRF-TOKEN")).header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"email":"%s","password":"%s"}
+                    """.formatted(user.getEmail(), password)))
+            .andExpect(status().isOk()).andReturn();
+        var session = (MockHttpSession) login.getRequest().getSession(false);
+        assertNotNull(session);
+
+        mvc.perform(get("/api/product-finder").param("category", "Smartphones").param("budget", "1.00")
+                .param("query", "unlock with my face").param("required", "OLED_DISPLAY", "FACE_UNLOCK")
+                .param("personalize", "true"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].product.id").value(cheaper.getId().intValue()));
+        mvc.perform(get("/api/product-finder").session(session).param("category", "Smartphones").param("budget", "1.00")
+                .param("query", "unlock with my face").param("required", "OLED_DISPLAY", "FACE_UNLOCK")
+                .param("personalize", "true"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].product.id").value(preferred.getId().intValue()))
+            .andExpect(jsonPath("$[0].catalogFeatures[1]").value("Face unlock"));
+        mvc.perform(get("/api/product-finder").session(session).param("category", "Smartphones").param("budget", "1.00")
+                .param("query", "unlock with my face").param("personalize", "false"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].product.id").value(cheaper.getId().intValue()));
     }
 
     private User customer() {

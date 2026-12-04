@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { createInvoicePdf, invoiceNumber } from "../services/invoicePdf";
+import { createInvoicePdf, downloadInvoicePdf, invoiceNumber } from "../services/invoicePdf";
 import type { OrderDetails } from "../services/orderService";
 
 const buttonClass = "min-h-11 rounded-lg border border-slate-300 px-1 text-sm font-semibold disabled:opacity-50 sm:px-4";
@@ -29,14 +29,7 @@ export default function OrderInvoice({ order, available, cancelButton, children 
         setPreview(pdf);
         return;
       }
-      const url = URL.createObjectURL(pdf);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${invoiceNumber(order.id)}.pdf`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      downloadInvoicePdf(pdf, `${invoiceNumber(order.id)}.pdf`);
     } catch {
       setError("Unable to prepare the invoice PDF. Please try again.");
     } finally {
