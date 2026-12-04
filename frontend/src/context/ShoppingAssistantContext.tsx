@@ -2,12 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Link, useLocation } from "react-router-dom";
 import ProductFinder from "../components/ProductFinder";
 import ShopVerseLogo from "../components/ShopVerseLogo";
-import type { Product } from "../services/productService";
+import { recordShoppingSearch, type Product } from "../services/productService";
+import type { ShoppingRequest } from "../services/shoppingRequest";
 import { useAuth } from "./AuthContext";
 import { isCatalogPage } from "../services/assistantPage";
 
 const ShoppingAssistantContext = createContext<{
-  openAssistant: () => void; recentIds: number[]; rememberProducts: (matches: Product[]) => void;
+  openAssistant: () => void; recentIds: number[]; rememberProducts: (matches: Product[], request?: ShoppingRequest) => void;
   publishSearchResults: (search: string, products: Product[]) => void;
 } | null>(null);
 
@@ -27,6 +28,7 @@ function readRecentProducts(key: string): number[] | undefined {
 export function ShoppingAssistantProvider({ children }: { children: ReactNode }) {
   const [openedOn, setOpenedOn] = useState<string>();
   const [recent, setRecent] = useState<{ key: string; ids: number[] }>();
+  const lastSearch = useRef<{ key: string; at: number }>(undefined);
   const searchResults = useRef<{ search: string; products: Product[] } | undefined>(undefined);
   const publishSearchResults = useCallback((search: string, products: Product[]) => {
     searchResults.current = { search, products };
@@ -40,7 +42,19 @@ export function ShoppingAssistantProvider({ children }: { children: ReactNode })
   const recentIds = recent?.key === key ? recent.ids : readRecentProducts(key) ?? [];
   const openAssistant = () => setOpenedOn(pageKey);
 
-  function rememberProducts(matches: Product[]) {
+  function rememberProducts(matches: Product[], request?: ShoppingRequest) {
+    const category = request?.category || matches[0]?.category;
+    if (user && request && category) {
+      const activity = { ...request, category };
+      const filters = Object.entries(request.filters ?? {}).sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, values]) => [key, [...values].sort()]);
+      const searchKey = JSON.stringify([user.id, category, request.query, request.budget, request.minimumPrice, filters]);
+      const now = Date.now();
+      if (lastSearch.current?.key !== searchKey || now - lastSearch.current.at > 30_000) {
+        lastSearch.current = { key: searchKey, at: now };
+        void recordShoppingSearch(user.id, activity);
+      }
+    }
     const newIds = matches.filter((product) => product.availableQuantity > 0).slice(0, 4).map((product) => product.id);
     if (!newIds.length) return;
     const ids = [...new Set([...newIds, ...(readRecentProducts(key) ?? []), ...recentIds])];

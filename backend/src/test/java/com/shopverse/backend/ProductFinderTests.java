@@ -33,7 +33,7 @@ class ProductFinderTests {
             product("iPhone 13 Pro", "Smartphones", "90000.00", "Apple smartphone"),
             product("Smartphone", "Smartphones", "15000.00", "An alternative to an iPhone"),
             product("iPhone case", "Mobile Accessories", "999.00", "iPhone case")));
-        var finder = new RecommendationService(inventory, null, null, null, null);
+        var finder = new RecommendationService(inventory, null, null, null, null, null);
 
         assertEquals(List.of("iPhone 13 Pro", "iPhone X"),
             finder.findMatches("", null, "the best iPhone", Set.of(), null).stream()
@@ -50,7 +50,7 @@ class ProductFinderTests {
             product("Travel wireless", "Audio", "1000.00", "Headphones with a microphone"),
             product("Premium wireless", "Audio", "1200.00", "Headphones with a microphone"),
             product("Wireless speaker", "Home", "600.00", "Speaker with a microphone")));
-        var finder = new RecommendationService(inventory, null, null, null, null);
+        var finder = new RecommendationService(inventory, null, null, null, null, null);
 
         var matches = finder.findMatches("audio", new BigDecimal("1000.00"), "WIRELESS microphone microphone", Set.of(), null);
         assertEquals(List.of("Travel wireless", "Basic wireless"),
@@ -75,7 +75,7 @@ class ProductFinderTests {
         when(signal.getType()).thenReturn(ProductInteraction.Type.CART_ADD);
         when(signal.getQuantity()).thenReturn(1L);
         when(interactions.findRecentProductSignals(eq("shopper@example.com"), any())).thenReturn(List.of(signal));
-        var finder = new RecommendationService(inventory, null, interactions, null, null);
+        var finder = new RecommendationService(inventory, null, interactions, null, null, null);
         var required = Set.of(PhoneFeature.OLED_DISPLAY, PhoneFeature.FACE_UNLOCK);
 
         assertEquals("B phone", finder.findMatches("Smartphones", null, "unlock with my face", required, null)
@@ -101,7 +101,7 @@ class ProductFinderTests {
         }
         var inventory = mock(InventoryRepository.class);
         when(inventory.findInStockProducts()).thenReturn(phones);
-        var finder = new RecommendationService(inventory, null, null, null, null);
+        var finder = new RecommendationService(inventory, null, null, null, null, null);
         var scenarios = List.of(
             new Scenario("unlock with my face", 80000, Set.of("iPhone X")),
             new Scenario("facial recognition", 80000, Set.of("iPhone X")),

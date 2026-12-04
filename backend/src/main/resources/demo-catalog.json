@@ -8,7 +8,10 @@
       "https://cdn.dummyjson.com/product-images/mobile-accessories/amazon-echo-plus/1.webp",
       "https://cdn.dummyjson.com/product-images/mobile-accessories/amazon-echo-plus/2.webp"
     ],
-    "stock": 61
+    "stock": 61,
+    "specifications": {
+      "Brand": "Amazon"
+    }
   },
   {
     "name": "American Football",
@@ -30,7 +33,10 @@
       "https://cdn.dummyjson.com/product-images/furniture/annibale-colombo-bed/2.webp",
       "https://cdn.dummyjson.com/product-images/furniture/annibale-colombo-bed/3.webp"
     ],
-    "stock": 88
+    "stock": 88,
+    "specifications": {
+      "Brand": "Annibale Colombo"
+    }
   },
   {
     "name": "Annibale Colombo Sofa",
@@ -42,7 +48,10 @@
       "https://cdn.dummyjson.com/product-images/furniture/annibale-colombo-sofa/2.webp",
       "https://cdn.dummyjson.com/product-images/furniture/annibale-colombo-sofa/3.webp"
     ],
-    "stock": 60
+    "stock": 60,
+    "specifications": {
+      "Brand": "Annibale Colombo"
+    }
   },
   {
     "name": "Apple",
@@ -64,7 +73,10 @@
       "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpods/2.webp",
       "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpods/3.webp"
     ],
-    "stock": 67
+    "stock": 67,
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "Apple AirPods Max Silver",
@@ -75,7 +87,10 @@
       "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpods-max-silver/1.webp"
     ],
     "stock": 59,
-    "color": "Silver"
+    "color": "Silver",
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "Apple Airpower Wireless Charger",
@@ -85,7 +100,10 @@
     "imageUrls": [
       "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpower-wireless-charger/1.webp"
     ],
-    "stock": 1
+    "stock": 1,
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "Apple HomePod Mini Cosmic Grey",
@@ -96,7 +114,10 @@
       "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-homepod-mini-cosmic-grey/1.webp"
     ],
     "stock": 27,
-    "color": "Gray"
+    "color": "Gray",
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "Apple iPhone Charger",
@@ -107,7 +128,10 @@
       "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-iphone-charger/1.webp",
       "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-iphone-charger/2.webp"
     ],
-    "stock": 31
+    "stock": 31,
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "Apple MacBook Pro 14 Inch Space Grey",
@@ -120,7 +144,12 @@
       "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/3.webp"
     ],
     "stock": 24,
-    "color": "Gray"
+    "color": "Gray",
+    "specifications": {
+      "Brand": "Apple",
+      "Rating basis": "Notebookcheck editorial review · 2021 M1 Pro entry model"
+    },
+    "rating": 4.65
   },
   {
     "name": "Apple MagSafe Battery Pack",
@@ -131,7 +160,10 @@
       "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-magsafe-battery-pack/1.webp",
       "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-magsafe-battery-pack/2.webp"
     ],
-    "stock": 1
+    "stock": 1,
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "Apple Watch Series 4 Gold",
@@ -144,7 +176,10 @@
       "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-watch-series-4-gold/3.webp"
     ],
     "stock": 33,
-    "color": "Gold"
+    "color": "Gold",
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "Asus Zenbook Pro Dual Screen Laptop",
@@ -156,7 +191,10 @@
       "https://cdn.dummyjson.com/product-images/laptops/asus-zenbook-pro-dual-screen-laptop/2.webp",
       "https://cdn.dummyjson.com/product-images/laptops/asus-zenbook-pro-dual-screen-laptop/3.webp"
     ],
-    "stock": 45
+    "stock": 45,
+    "specifications": {
+      "Brand": "Asus"
+    }
   },
   {
     "name": "Attitude Super Leaves Hand Soap",
@@ -168,7 +206,10 @@
       "https://cdn.dummyjson.com/product-images/skin-care/attitude-super-leaves-hand-soap/2.webp",
       "https://cdn.dummyjson.com/product-images/skin-care/attitude-super-leaves-hand-soap/3.webp"
     ],
-    "stock": 94
+    "stock": 94,
+    "specifications": {
+      "Brand": "Attitude"
+    }
   },
   {
     "name": "Bamboo Spatula",
@@ -230,7 +271,10 @@
     "imageUrls": [
       "https://cdn.dummyjson.com/product-images/mobile-accessories/beats-flex-wireless-earphones/1.webp"
     ],
-    "stock": 50
+    "stock": 50,
+    "specifications": {
+      "Brand": "Beats"
+    }
   },
   {
     "name": "Bedside Table African Cherry",
@@ -242,7 +286,10 @@
       "https://cdn.dummyjson.com/product-images/furniture/bedside-table-african-cherry/2.webp",
       "https://cdn.dummyjson.com/product-images/furniture/bedside-table-african-cherry/3.webp"
     ],
-    "stock": 64
+    "stock": 64,
+    "specifications": {
+      "Brand": "Furniture Co."
+    }
   },
   {
     "name": "Beef Steak",
@@ -265,7 +312,10 @@
       "https://cdn.dummyjson.com/product-images/womens-shoes/black-&-brown-slipper/3.webp",
       "https://cdn.dummyjson.com/product-images/womens-shoes/black-&-brown-slipper/4.webp"
     ],
-    "stock": 3
+    "stock": 3,
+    "specifications": {
+      "Brand": "Comfort Trends"
+    }
   },
   {
     "name": "Black Aluminium Cup",
@@ -290,7 +340,10 @@
       "https://cdn.dummyjson.com/product-images/sunglasses/black-sun-glasses/3.webp"
     ],
     "stock": 60,
-    "color": "Black"
+    "color": "Black",
+    "specifications": {
+      "Brand": "Fashion Shades"
+    }
   },
   {
     "name": "Black Whisk",
@@ -328,7 +381,10 @@
       "https://cdn.dummyjson.com/product-images/mens-shirts/blue-&-black-check-shirt/3.webp",
       "https://cdn.dummyjson.com/product-images/mens-shirts/blue-&-black-check-shirt/4.webp"
     ],
-    "stock": 38
+    "stock": 38,
+    "specifications": {
+      "Brand": "Fashion Trends"
+    }
   },
   {
     "name": "Blue Frock",
@@ -355,7 +411,10 @@
       "https://cdn.dummyjson.com/product-images/womens-bags/blue-women's-handbag/3.webp"
     ],
     "stock": 76,
-    "color": "Blue"
+    "color": "Blue",
+    "specifications": {
+      "Brand": "Fashionista"
+    }
   },
   {
     "name": "Boxed Blender",
@@ -381,7 +440,10 @@
       "https://cdn.dummyjson.com/product-images/mens-watches/brown-leather-belt-watch/3.webp"
     ],
     "stock": 32,
-    "color": "Brown"
+    "color": "Brown",
+    "specifications": {
+      "Brand": "Fashion Timepieces"
+    }
   },
   {
     "name": "Calvin Klein CK One",
@@ -393,7 +455,10 @@
       "https://cdn.dummyjson.com/product-images/fragrances/calvin-klein-ck-one/2.webp",
       "https://cdn.dummyjson.com/product-images/fragrances/calvin-klein-ck-one/3.webp"
     ],
-    "stock": 29
+    "stock": 29,
+    "specifications": {
+      "Brand": "Calvin Klein"
+    }
   },
   {
     "name": "Calvin Klein Heel Shoes",
@@ -406,7 +471,10 @@
       "https://cdn.dummyjson.com/product-images/womens-shoes/calvin-klein-heel-shoes/3.webp",
       "https://cdn.dummyjson.com/product-images/womens-shoes/calvin-klein-heel-shoes/4.webp"
     ],
-    "stock": 93
+    "stock": 93,
+    "specifications": {
+      "Brand": "Calvin Klein"
+    }
   },
   {
     "name": "Carbon Steel Wok",
@@ -438,7 +506,10 @@
       "https://cdn.dummyjson.com/product-images/fragrances/chanel-coco-noir-eau-de/2.webp",
       "https://cdn.dummyjson.com/product-images/fragrances/chanel-coco-noir-eau-de/3.webp"
     ],
-    "stock": 58
+    "stock": 58,
+    "specifications": {
+      "Brand": "Chanel"
+    }
   },
   {
     "name": "Chicken Meat",
@@ -482,7 +553,10 @@
       "https://cdn.dummyjson.com/product-images/sunglasses/classic-sun-glasses/2.webp",
       "https://cdn.dummyjson.com/product-images/sunglasses/classic-sun-glasses/3.webp"
     ],
-    "stock": 1
+    "stock": 1,
+    "specifications": {
+      "Brand": "Fashion Shades"
+    }
   },
   {
     "name": "Cooking Oil",
@@ -596,7 +670,10 @@
       "https://cdn.dummyjson.com/product-images/fragrances/dior-j'adore/2.webp",
       "https://cdn.dummyjson.com/product-images/fragrances/dior-j'adore/3.webp"
     ],
-    "stock": 98
+    "stock": 98,
+    "specifications": {
+      "Brand": "Dior"
+    }
   },
   {
     "name": "Dog Food",
@@ -618,7 +695,10 @@
       "https://cdn.dummyjson.com/product-images/fragrances/dolce-shine-eau-de/2.webp",
       "https://cdn.dummyjson.com/product-images/fragrances/dolce-shine-eau-de/3.webp"
     ],
-    "stock": 4
+    "stock": 4,
+    "specifications": {
+      "Brand": "Dolce & Gabbana"
+    }
   },
   {
     "name": "Dress Pea",
@@ -674,7 +754,10 @@
     "imageUrls": [
       "https://cdn.dummyjson.com/product-images/beauty/essence-mascara-lash-princess/1.webp"
     ],
-    "stock": 99
+    "stock": 99,
+    "specifications": {
+      "Brand": "Essence"
+    }
   },
   {
     "name": "Eyeshadow Palette with Mirror",
@@ -684,7 +767,10 @@
     "imageUrls": [
       "https://cdn.dummyjson.com/product-images/beauty/eyeshadow-palette-with-mirror/1.webp"
     ],
-    "stock": 34
+    "stock": 34,
+    "specifications": {
+      "Brand": "Glamour Beauty"
+    }
   },
   {
     "name": "Family Tree Photo Frame",
@@ -757,7 +843,10 @@
       "https://cdn.dummyjson.com/product-images/mens-shirts/gigabyte-aorus-men-tshirt/3.webp",
       "https://cdn.dummyjson.com/product-images/mens-shirts/gigabyte-aorus-men-tshirt/4.webp"
     ],
-    "stock": 90
+    "stock": 90,
+    "specifications": {
+      "Brand": "Gigabyte"
+    }
   },
   {
     "name": "Girl Summer Dress",
@@ -793,7 +882,10 @@
       "https://cdn.dummyjson.com/product-images/womens-shoes/golden-shoes-woman/3.webp",
       "https://cdn.dummyjson.com/product-images/womens-shoes/golden-shoes-woman/4.webp"
     ],
-    "stock": 88
+    "stock": 88,
+    "specifications": {
+      "Brand": "Fashion Diva"
+    }
   },
   {
     "name": "Golf Ball",
@@ -840,7 +932,10 @@
       "https://cdn.dummyjson.com/product-images/sunglasses/green-and-black-glasses/2.webp",
       "https://cdn.dummyjson.com/product-images/sunglasses/green-and-black-glasses/3.webp"
     ],
-    "stock": 24
+    "stock": 24,
+    "specifications": {
+      "Brand": "Fashion Shades"
+    }
   },
   {
     "name": "Green Bell Pepper",
@@ -900,7 +995,10 @@
       "https://cdn.dummyjson.com/product-images/fragrances/gucci-bloom-eau-de/2.webp",
       "https://cdn.dummyjson.com/product-images/fragrances/gucci-bloom-eau-de/3.webp"
     ],
-    "stock": 91
+    "stock": 91,
+    "specifications": {
+      "Brand": "Gucci"
+    }
   },
   {
     "name": "Hand Blender",
@@ -922,7 +1020,10 @@
       "https://cdn.dummyjson.com/product-images/womens-bags/heshe-women's-leather-bag/2.webp",
       "https://cdn.dummyjson.com/product-images/womens-bags/heshe-women's-leather-bag/3.webp"
     ],
-    "stock": 99
+    "stock": 99,
+    "specifications": {
+      "Brand": "Heshe"
+    }
   },
   {
     "name": "Honey Jar",
@@ -956,7 +1057,10 @@
       "https://cdn.dummyjson.com/product-images/laptops/huawei-matebook-x-pro/2.webp",
       "https://cdn.dummyjson.com/product-images/laptops/huawei-matebook-x-pro/3.webp"
     ],
-    "stock": 75
+    "stock": 75,
+    "specifications": {
+      "Brand": "Huawei"
+    }
   },
   {
     "name": "Ice Cream",
@@ -992,7 +1096,10 @@
       "https://cdn.dummyjson.com/product-images/tablets/ipad-mini-2021-starlight/3.webp",
       "https://cdn.dummyjson.com/product-images/tablets/ipad-mini-2021-starlight/4.webp"
     ],
-    "stock": 47
+    "stock": 47,
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "iPhone 12 Silicone Case with MagSafe Plum",
@@ -1005,7 +1112,10 @@
       "https://cdn.dummyjson.com/product-images/mobile-accessories/iphone-12-silicone-case-with-magsafe-plum/3.webp",
       "https://cdn.dummyjson.com/product-images/mobile-accessories/iphone-12-silicone-case-with-magsafe-plum/4.webp"
     ],
-    "stock": 69
+    "stock": 69,
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "iPhone 13 Pro",
@@ -1017,7 +1127,12 @@
       "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/3.webp"
     ],
-    "stock": 56
+    "stock": 56,
+    "specifications": {
+      "Brand": "Apple",
+      "Rating basis": "Notebookcheck editorial review · iPhone 13 Pro reviewed configuration"
+    },
+    "rating": 4.55
   },
   {
     "name": "iPhone 5s",
@@ -1029,7 +1144,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/3.webp"
     ],
-    "stock": 25
+    "stock": 25,
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "iPhone 6",
@@ -1041,7 +1159,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/3.webp"
     ],
-    "stock": 60
+    "stock": 60,
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "iPhone X",
@@ -1053,7 +1174,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/3.webp"
     ],
-    "stock": 37
+    "stock": 37,
+    "specifications": {
+      "Brand": "Apple"
+    }
   },
   {
     "name": "Iron Golf",
@@ -1075,7 +1199,10 @@
       "https://cdn.dummyjson.com/product-images/womens-watches/iwc-ingenieur-automatic-steel/2.webp",
       "https://cdn.dummyjson.com/product-images/womens-watches/iwc-ingenieur-automatic-steel/3.webp"
     ],
-    "stock": 90
+    "stock": 90,
+    "specifications": {
+      "Brand": "IWC"
+    }
   },
   {
     "name": "Juice",
@@ -1127,7 +1254,10 @@
       "https://cdn.dummyjson.com/product-images/furniture/knoll-saarinen-executive-conference-chair/2.webp",
       "https://cdn.dummyjson.com/product-images/furniture/knoll-saarinen-executive-conference-chair/3.webp"
     ],
-    "stock": 26
+    "stock": 26,
+    "specifications": {
+      "Brand": "Knoll"
+    }
   },
   {
     "name": "Lemon",
@@ -1149,7 +1279,12 @@
       "https://cdn.dummyjson.com/product-images/laptops/lenovo-yoga-920/2.webp",
       "https://cdn.dummyjson.com/product-images/laptops/lenovo-yoga-920/3.webp"
     ],
-    "stock": 40
+    "stock": 40,
+    "specifications": {
+      "Brand": "Lenovo",
+      "Rating basis": "Notebookcheck editorial review · 920-13IKB Core i7 FHD configuration"
+    },
+    "rating": 4.35
   },
   {
     "name": "Longines Master Collection",
@@ -1161,7 +1296,10 @@
       "https://cdn.dummyjson.com/product-images/mens-watches/longines-master-collection/2.webp",
       "https://cdn.dummyjson.com/product-images/mens-watches/longines-master-collection/3.webp"
     ],
-    "stock": 100
+    "stock": 100,
+    "specifications": {
+      "Brand": "Longines"
+    }
   },
   {
     "name": "Lunch Box",
@@ -1184,7 +1322,10 @@
       "https://cdn.dummyjson.com/product-images/mens-shirts/man-plaid-shirt/3.webp",
       "https://cdn.dummyjson.com/product-images/mens-shirts/man-plaid-shirt/4.webp"
     ],
-    "stock": 82
+    "stock": 82,
+    "specifications": {
+      "Brand": "Classic Wear"
+    }
   },
   {
     "name": "Man Short Sleeve Shirt",
@@ -1197,7 +1338,10 @@
       "https://cdn.dummyjson.com/product-images/mens-shirts/man-short-sleeve-shirt/3.webp",
       "https://cdn.dummyjson.com/product-images/mens-shirts/man-short-sleeve-shirt/4.webp"
     ],
-    "stock": 2
+    "stock": 2,
+    "specifications": {
+      "Brand": "Casual Comfort"
+    }
   },
   {
     "name": "Marni Red & Black Suit",
@@ -1223,7 +1367,10 @@
       "https://cdn.dummyjson.com/product-images/mens-shirts/men-check-shirt/3.webp",
       "https://cdn.dummyjson.com/product-images/mens-shirts/men-check-shirt/4.webp"
     ],
-    "stock": 95
+    "stock": 95,
+    "specifications": {
+      "Brand": "Urban Chic"
+    }
   },
   {
     "name": "Metal Baseball Bat",
@@ -1267,7 +1414,10 @@
       "https://cdn.dummyjson.com/product-images/mobile-accessories/monopod/1.webp",
       "https://cdn.dummyjson.com/product-images/mobile-accessories/monopod/2.webp"
     ],
-    "stock": 48
+    "stock": 48,
+    "specifications": {
+      "Brand": "TechGear"
+    }
   },
   {
     "name": "Mug Tree Stand",
@@ -1310,7 +1460,12 @@
       "https://cdn.dummyjson.com/product-images/laptops/new-dell-xps-13-9300-laptop/2.webp",
       "https://cdn.dummyjson.com/product-images/laptops/new-dell-xps-13-9300-laptop/3.webp"
     ],
-    "stock": 74
+    "stock": 74,
+    "specifications": {
+      "Brand": "Dell",
+      "Rating basis": "Notebookcheck editorial review · Core i5 FHD configuration"
+    },
+    "rating": 4.45
   },
   {
     "name": "Nike Air Jordan 1 Red And Black",
@@ -1323,7 +1478,10 @@
       "https://cdn.dummyjson.com/product-images/mens-shoes/nike-air-jordan-1-red-and-black/3.webp",
       "https://cdn.dummyjson.com/product-images/mens-shoes/nike-air-jordan-1-red-and-black/4.webp"
     ],
-    "stock": 7
+    "stock": 7,
+    "specifications": {
+      "Brand": "Nike"
+    }
   },
   {
     "name": "Nike Baseball Cleats",
@@ -1336,7 +1494,10 @@
       "https://cdn.dummyjson.com/product-images/mens-shoes/nike-baseball-cleats/3.webp",
       "https://cdn.dummyjson.com/product-images/mens-shoes/nike-baseball-cleats/4.webp"
     ],
-    "stock": 12
+    "stock": 12,
+    "specifications": {
+      "Brand": "Nike"
+    }
   },
   {
     "name": "Olay Ultra Moisture Shea Butter Body Wash",
@@ -1348,7 +1509,10 @@
       "https://cdn.dummyjson.com/product-images/skin-care/olay-ultra-moisture-shea-butter-body-wash/2.webp",
       "https://cdn.dummyjson.com/product-images/skin-care/olay-ultra-moisture-shea-butter-body-wash/3.webp"
     ],
-    "stock": 34
+    "stock": 34,
+    "specifications": {
+      "Brand": "Olay"
+    }
   },
   {
     "name": "Oppo A57",
@@ -1360,7 +1524,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/oppo-a57/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/oppo-a57/3.webp"
     ],
-    "stock": 19
+    "stock": 19,
+    "specifications": {
+      "Brand": "Oppo"
+    }
   },
   {
     "name": "Oppo F19 Pro Plus",
@@ -1372,7 +1539,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/oppo-f19-pro-plus/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/oppo-f19-pro-plus/3.webp"
     ],
-    "stock": 78
+    "stock": 78,
+    "specifications": {
+      "Brand": "Oppo"
+    }
   },
   {
     "name": "Oppo K1",
@@ -1385,7 +1555,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/oppo-k1/3.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/oppo-k1/4.webp"
     ],
-    "stock": 55
+    "stock": 55,
+    "specifications": {
+      "Brand": "Oppo"
+    }
   },
   {
     "name": "Pampi Shoes",
@@ -1398,7 +1571,10 @@
       "https://cdn.dummyjson.com/product-images/womens-shoes/pampi-shoes/3.webp",
       "https://cdn.dummyjson.com/product-images/womens-shoes/pampi-shoes/4.webp"
     ],
-    "stock": 49
+    "stock": 49,
+    "specifications": {
+      "Brand": "Pampi"
+    }
   },
   {
     "name": "Pan",
@@ -1420,7 +1596,10 @@
       "https://cdn.dummyjson.com/product-images/sunglasses/party-glasses/2.webp",
       "https://cdn.dummyjson.com/product-images/sunglasses/party-glasses/3.webp"
     ],
-    "stock": 86
+    "stock": 86,
+    "specifications": {
+      "Brand": "Fashion Fun"
+    }
   },
   {
     "name": "Plant Pot",
@@ -1463,7 +1642,10 @@
     "imageUrls": [
       "https://cdn.dummyjson.com/product-images/beauty/powder-canister/1.webp"
     ],
-    "stock": 89
+    "stock": 89,
+    "specifications": {
+      "Brand": "Velvet Touch"
+    }
   },
   {
     "name": "Prada Women Bag",
@@ -1475,7 +1657,10 @@
       "https://cdn.dummyjson.com/product-images/womens-bags/prada-women-bag/2.webp",
       "https://cdn.dummyjson.com/product-images/womens-bags/prada-women-bag/3.webp"
     ],
-    "stock": 75
+    "stock": 75,
+    "specifications": {
+      "Brand": "Prada"
+    }
   },
   {
     "name": "Protein Powder",
@@ -1498,7 +1683,10 @@
       "https://cdn.dummyjson.com/product-images/mens-shoes/puma-future-rider-trainers/3.webp",
       "https://cdn.dummyjson.com/product-images/mens-shoes/puma-future-rider-trainers/4.webp"
     ],
-    "stock": 90
+    "stock": 90,
+    "specifications": {
+      "Brand": "Puma"
+    }
   },
   {
     "name": "Realme C35",
@@ -1510,7 +1698,12 @@
       "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/3.webp"
     ],
-    "stock": 48
+    "stock": 48,
+    "specifications": {
+      "Brand": "Realme",
+      "Rating basis": "Notebookcheck editorial review · Realme C35 reviewed configuration"
+    },
+    "rating": 3.9
   },
   {
     "name": "Realme X",
@@ -1522,7 +1715,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/realme-x/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/realme-x/3.webp"
     ],
-    "stock": 12
+    "stock": 12,
+    "specifications": {
+      "Brand": "Realme"
+    }
   },
   {
     "name": "Realme XT",
@@ -1534,7 +1730,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/realme-xt/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/realme-xt/3.webp"
     ],
-    "stock": 80
+    "stock": 80,
+    "specifications": {
+      "Brand": "Realme"
+    }
   },
   {
     "name": "Red Lipstick",
@@ -1545,7 +1744,10 @@
       "https://cdn.dummyjson.com/product-images/beauty/red-lipstick/1.webp"
     ],
     "stock": 91,
-    "color": "Red"
+    "color": "Red",
+    "specifications": {
+      "Brand": "Chic Cosmetics"
+    }
   },
   {
     "name": "Red Nail Polish",
@@ -1556,7 +1758,10 @@
       "https://cdn.dummyjson.com/product-images/beauty/red-nail-polish/1.webp"
     ],
     "stock": 79,
-    "color": "Red"
+    "color": "Red",
+    "specifications": {
+      "Brand": "Nail Couture"
+    }
   },
   {
     "name": "Red Onions",
@@ -1581,7 +1786,10 @@
       "https://cdn.dummyjson.com/product-images/womens-shoes/red-shoes/4.webp"
     ],
     "stock": 7,
-    "color": "Red"
+    "color": "Red",
+    "specifications": {
+      "Brand": "Fashion Express"
+    }
   },
   {
     "name": "Red Tongs",
@@ -1615,7 +1823,10 @@
       "https://cdn.dummyjson.com/product-images/mens-watches/rolex-cellini-date-black-dial/3.webp"
     ],
     "stock": 40,
-    "color": "Black"
+    "color": "Black",
+    "specifications": {
+      "Brand": "Rolex"
+    }
   },
   {
     "name": "Rolex Cellini Moonphase",
@@ -1627,7 +1838,10 @@
       "https://cdn.dummyjson.com/product-images/womens-watches/rolex-cellini-moonphase/2.webp",
       "https://cdn.dummyjson.com/product-images/womens-watches/rolex-cellini-moonphase/3.webp"
     ],
-    "stock": 52
+    "stock": 52,
+    "specifications": {
+      "Brand": "Rolex"
+    }
   },
   {
     "name": "Rolex Datejust",
@@ -1639,7 +1853,10 @@
       "https://cdn.dummyjson.com/product-images/mens-watches/rolex-datejust/2.webp",
       "https://cdn.dummyjson.com/product-images/mens-watches/rolex-datejust/3.webp"
     ],
-    "stock": 86
+    "stock": 86,
+    "specifications": {
+      "Brand": "Rolex"
+    }
   },
   {
     "name": "Rolex Datejust Women",
@@ -1651,7 +1868,10 @@
       "https://cdn.dummyjson.com/product-images/womens-watches/rolex-datejust-women/2.webp",
       "https://cdn.dummyjson.com/product-images/womens-watches/rolex-datejust-women/3.webp"
     ],
-    "stock": 4
+    "stock": 4,
+    "specifications": {
+      "Brand": "Rolex"
+    }
   },
   {
     "name": "Rolex Submariner Watch",
@@ -1663,7 +1883,10 @@
       "https://cdn.dummyjson.com/product-images/mens-watches/rolex-submariner-watch/2.webp",
       "https://cdn.dummyjson.com/product-images/mens-watches/rolex-submariner-watch/3.webp"
     ],
-    "stock": 55
+    "stock": 55,
+    "specifications": {
+      "Brand": "Rolex"
+    }
   },
   {
     "name": "Samsung Galaxy S10",
@@ -1675,7 +1898,12 @@
       "https://cdn.dummyjson.com/product-images/smartphones/samsung-galaxy-s10/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/samsung-galaxy-s10/3.webp"
     ],
-    "stock": 19
+    "stock": 19,
+    "specifications": {
+      "Brand": "Samsung",
+      "Rating basis": "Notebookcheck editorial review · Galaxy S10 SM-G973 reviewed configuration"
+    },
+    "rating": 4.35
   },
   {
     "name": "Samsung Galaxy S7",
@@ -1687,7 +1915,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/samsung-galaxy-s7/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/samsung-galaxy-s7/3.webp"
     ],
-    "stock": 67
+    "stock": 67,
+    "specifications": {
+      "Brand": "Samsung"
+    }
   },
   {
     "name": "Samsung Galaxy S8",
@@ -1699,7 +1930,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/samsung-galaxy-s8/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/samsung-galaxy-s8/3.webp"
     ],
-    "stock": 0
+    "stock": 0,
+    "specifications": {
+      "Brand": "Samsung"
+    }
   },
   {
     "name": "Samsung Galaxy Tab S8 Plus Grey",
@@ -1713,7 +1947,10 @@
       "https://cdn.dummyjson.com/product-images/tablets/samsung-galaxy-tab-s8-plus-grey/4.webp"
     ],
     "stock": 62,
-    "color": "Gray"
+    "color": "Gray",
+    "specifications": {
+      "Brand": "Samsung"
+    }
   },
   {
     "name": "Samsung Galaxy Tab White",
@@ -1727,7 +1964,10 @@
       "https://cdn.dummyjson.com/product-images/tablets/samsung-galaxy-tab-white/4.webp"
     ],
     "stock": 92,
-    "color": "White"
+    "color": "White",
+    "specifications": {
+      "Brand": "Samsung"
+    }
   },
   {
     "name": "Selfie Lamp with iPhone",
@@ -1737,7 +1977,10 @@
     "imageUrls": [
       "https://cdn.dummyjson.com/product-images/mobile-accessories/selfie-lamp-with-iphone/1.webp"
     ],
-    "stock": 58
+    "stock": 58,
+    "specifications": {
+      "Brand": "GadgetMaster"
+    }
   },
   {
     "name": "Selfie Stick Monopod",
@@ -1747,7 +1990,10 @@
     "imageUrls": [
       "https://cdn.dummyjson.com/product-images/mobile-accessories/selfie-stick-monopod/1.webp"
     ],
-    "stock": 11
+    "stock": 11,
+    "specifications": {
+      "Brand": "SnapTech"
+    }
   },
   {
     "name": "Short Frock",
@@ -1824,7 +2070,10 @@
       "https://cdn.dummyjson.com/product-images/mens-shoes/sports-sneakers-off-white-&-red/3.webp",
       "https://cdn.dummyjson.com/product-images/mens-shoes/sports-sneakers-off-white-&-red/4.webp"
     ],
-    "stock": 17
+    "stock": 17,
+    "specifications": {
+      "Brand": "Off White"
+    }
   },
   {
     "name": "Sports Sneakers Off White Red",
@@ -1837,7 +2086,10 @@
       "https://cdn.dummyjson.com/product-images/mens-shoes/sports-sneakers-off-white-red/3.webp",
       "https://cdn.dummyjson.com/product-images/mens-shoes/sports-sneakers-off-white-red/4.webp"
     ],
-    "stock": 62
+    "stock": 62,
+    "specifications": {
+      "Brand": "Off White"
+    }
   },
   {
     "name": "Strawberry",
@@ -1859,7 +2111,10 @@
       "https://cdn.dummyjson.com/product-images/sunglasses/sunglasses/2.webp",
       "https://cdn.dummyjson.com/product-images/sunglasses/sunglasses/3.webp"
     ],
-    "stock": 27
+    "stock": 27,
+    "specifications": {
+      "Brand": "Fashion Shades"
+    }
   },
   {
     "name": "Table Lamp",
@@ -1945,7 +2200,10 @@
     "imageUrls": [
       "https://cdn.dummyjson.com/product-images/mobile-accessories/tv-studio-camera-pedestal/1.webp"
     ],
-    "stock": 15
+    "stock": 15,
+    "specifications": {
+      "Brand": "ProVision"
+    }
   },
   {
     "name": "Vaseline Men Body and Face Lotion",
@@ -1957,7 +2215,10 @@
       "https://cdn.dummyjson.com/product-images/skin-care/vaseline-men-body-and-face-lotion/2.webp",
       "https://cdn.dummyjson.com/product-images/skin-care/vaseline-men-body-and-face-lotion/3.webp"
     ],
-    "stock": 95
+    "stock": 95,
+    "specifications": {
+      "Brand": "Vaseline"
+    }
   },
   {
     "name": "Vivo S1",
@@ -1969,7 +2230,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/vivo-s1/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/vivo-s1/3.webp"
     ],
-    "stock": 50
+    "stock": 50,
+    "specifications": {
+      "Brand": "Vivo"
+    }
   },
   {
     "name": "Vivo V9",
@@ -1981,7 +2245,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/vivo-v9/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/vivo-v9/3.webp"
     ],
-    "stock": 82
+    "stock": 82,
+    "specifications": {
+      "Brand": "Vivo"
+    }
   },
   {
     "name": "Vivo X21",
@@ -1993,7 +2260,10 @@
       "https://cdn.dummyjson.com/product-images/smartphones/vivo-x21/2.webp",
       "https://cdn.dummyjson.com/product-images/smartphones/vivo-x21/3.webp"
     ],
-    "stock": 7
+    "stock": 7,
+    "specifications": {
+      "Brand": "Vivo"
+    }
   },
   {
     "name": "Volleyball",
@@ -2016,7 +2286,10 @@
       "https://cdn.dummyjson.com/product-images/womens-watches/watch-gold-for-women/3.webp"
     ],
     "stock": 0,
-    "color": "Gold"
+    "color": "Gold",
+    "specifications": {
+      "Brand": "Fashion Gold"
+    }
   },
   {
     "name": "Water",
@@ -2039,7 +2312,10 @@
       "https://cdn.dummyjson.com/product-images/womens-bags/white-faux-leather-backpack/3.webp"
     ],
     "stock": 39,
-    "color": "White"
+    "color": "White",
+    "specifications": {
+      "Brand": "Urban Chic"
+    }
   },
   {
     "name": "Women Handbag Black",
@@ -2052,7 +2328,10 @@
       "https://cdn.dummyjson.com/product-images/womens-bags/women-handbag-black/3.webp"
     ],
     "stock": 11,
-    "color": "Black"
+    "color": "Black",
+    "specifications": {
+      "Brand": "Elegance Collection"
+    }
   },
   {
     "name": "Women's Wrist Watch",
@@ -2064,7 +2343,10 @@
       "https://cdn.dummyjson.com/product-images/womens-watches/women's-wrist-watch/2.webp",
       "https://cdn.dummyjson.com/product-images/womens-watches/women's-wrist-watch/3.webp"
     ],
-    "stock": 12
+    "stock": 12,
+    "specifications": {
+      "Brand": "Fashion Co."
+    }
   },
   {
     "name": "Wooden Bathroom Sink With Mirror",
@@ -2076,7 +2358,10 @@
       "https://cdn.dummyjson.com/product-images/furniture/wooden-bathroom-sink-with-mirror/2.webp",
       "https://cdn.dummyjson.com/product-images/furniture/wooden-bathroom-sink-with-mirror/3.webp"
     ],
-    "stock": 7
+    "stock": 7,
+    "specifications": {
+      "Brand": "Bath Trends"
+    }
   },
   {
     "name": "Wooden Rolling Pin",

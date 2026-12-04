@@ -1,19 +1,20 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getProducts, getRecommendations, type Product } from "./services/productService";
 import { comparisonPlatform, normalizeCatalogQuery, phonePlatform, rankCatalogSearch, shortlistRelatedProducts } from "./services/catalogSearch";
 import { detailFacets, productFacetValues } from "./services/catalogFacets";
+import { readShoppingRequest } from "./services/shoppingRequest";
 import Header from "./components/Header";
 import CatalogFilters from "./components/CatalogFilters";
 import Icon from "./components/Icon";
 import ShopVerseLogo from "./components/ShopVerseLogo";
 import ProductCard from "./components/ProductCard";
-import Recommendations from "./components/Recommendations";
 import { useShoppingAssistant } from "./context/ShoppingAssistantContext";
 import { useAuth } from "./context/AuthContext";
 import { useCart } from "./context/CartContext";
 
 const catalogCollator = new Intl.Collator("en-IN", { sensitivity: "base", numeric: true });
+const Recommendations = lazy(() => import("./components/Recommendations"));
 const detailFilterKeys = detailFacets.map(([key]) => key);
 const catalogFilterKeys = ["category", "color", "min", "max", "rating", "stock", ...detailFilterKeys];
 
@@ -84,6 +85,7 @@ export default function App() {
 
   const categories = [...new Set(products?.map((product) => product.category))].sort();
   const query = normalizeCatalogQuery(searchTerm);
+  const shoppingRequest = readShoppingRequest(searchTerm, categories);
   const isSearching = !!query;
   const userId = user?.id;
 
@@ -114,7 +116,9 @@ export default function App() {
     const product = products?.find((item) => item.id === id && item.availableQuantity > 0);
     return product ? [product] : [];
   });
-  const matches = query ? rankCatalogSearch(products ?? [], query, interestIds) : products ?? [];
+  const searchQuery = shoppingRequest.budget ? shoppingRequest.query || shoppingRequest.category : query;
+  const matches = query ? rankCatalogSearch(products ?? [], normalizeCatalogQuery(searchQuery), interestIds)
+    .filter((product) => !shoppingRequest.budget || product.price <= shoppingRequest.budget) : products ?? [];
   const facetCategories = query ? [...new Set(matches.map((product) => product.category))].sort(catalogCollator.compare) : categories;
   const selectedCategory = query && !facetCategories.includes(category) ? "" : category;
   const categoryScope = matches.filter((product) => !selectedCategory || product.category === selectedCategory);
@@ -129,6 +133,16 @@ export default function App() {
     return options.length ? [{ key, label, options, selected }] : [];
   });
   const selectedDetailFilters = detailFilters.filter(({ selected }) => selected.length > 0);
+  const activeSearch = {
+    ...shoppingRequest,
+    category: selectedCategory || shoppingRequest.category,
+    budget: Math.min(shoppingRequest.budget ?? Infinity, maxPrice ? Number(maxPrice) : Infinity),
+    minimumPrice: minPrice ? Number(minPrice) : undefined,
+    filters: Object.fromEntries([...selectedDetailFilters.map(({ key, selected }) => [key, selected] as const),
+      ...(selectedColors.length ? [["color", selectedColors] as const] : [])]),
+  };
+  const recommendationSearch = { ...activeSearch, budget: Number.isFinite(activeSearch.budget) && activeSearch.budget > 0
+    ? activeSearch.budget : undefined };
   const ratingOptions = ["3", "4", "4.5"].filter((minimum) => categoryScope.some((product) => (product.rating ?? 0) >= Number(minimum)));
   const selectedRating = ratingOptions.includes(rating) ? rating : "";
   const showCategories = !query || facetCategories.length > 0;
@@ -170,18 +184,23 @@ export default function App() {
         suggestions={searchSuggestions}
         onSearchSuggestion={(value) => {
           setSearch({ q: value });
-          rememberProducts(rankCatalogSearch(products ?? [], normalizeCatalogQuery(value), interestIds));
+          rememberProducts(rankCatalogSearch(products ?? [], normalizeCatalogQuery(value), interestIds), readShoppingRequest(value, categories));
         }}
         onSearchSubmit={() => {
-          if (query) rememberProducts(ranked);
+          if (query || selectedCategory) rememberProducts(ranked, recommendationSearch);
           else if (home) setSearch({ browse: "1" });
         }} />
       <main className={`mx-auto px-3 py-5 sm:px-6 md:py-7 ${home ? "max-w-[78rem]" : "max-w-[100rem]"}`}>
         {home ? (isAuthLoading ? <p role="status">Loading storefront…</p>
-          : <Recommendations key={recentKey} signedIn={!!user} recent={recentProducts} catalog={products ?? []} onAssistant={openAssistant}
-              fallback={(products ?? []).filter((product) => product.availableQuantity > 0).slice(0, 4)} />)
+          : <Suspense fallback={<p role="status">Loading storefront…</p>}>
+              <Recommendations key={recentKey} signedIn={!!user} recent={recentProducts} catalog={products ?? []} onAssistant={openAssistant}
+                onChooseCategory={(category) => rememberProducts(
+                  rankCatalogSearch(products ?? [], normalizeCatalogQuery(category), interestIds), { category, query: "" },
+                )}
+                fallback={(products ?? []).filter((product) => product.availableQuantity > 0).slice(0, 4)} />
+            </Suspense>)
         : <div className={`grid items-start gap-5 lg:gap-7 ${showFilters ? "lg:grid-cols-[16rem_minmax(0,1fr)]" : ""}`}>
-          <Link to="/" onClick={() => { if (query) rememberProducts(ranked); }}
+          <Link to="/" onClick={() => { if (query || selectedCategory) rememberProducts(ranked, recommendationSearch); }}
             className="col-span-full inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[#255649] hover:bg-[#eaf2eb]">
             <Icon name="previous" className="size-4" /> Back to homepage
           </Link>
@@ -266,7 +285,9 @@ export default function App() {
                       {visible.map((product, index) => (
                         <ProductCard key={product.id} product={product} onAddToCart={addToCart}
                           recommendationLabel={query && sort === "featured" && index === 0 && product.availableQuantity > 0 ? "Best match" : undefined}
-                          onSelect={query ? () => rememberProducts(ranked) : undefined}
+                          onSelect={query || selectedCategory ? () => rememberProducts(ranked, {
+                            ...recommendationSearch, category: product.category,
+                          }) : undefined}
                           quantity={cart.find((item) => item.product.id === product.id)?.quantity ?? 0}
                           onUpdateQuantity={updateQuantity} />
                       ))}

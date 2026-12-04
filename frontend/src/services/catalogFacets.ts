@@ -11,8 +11,10 @@ export type DetailFacet = typeof detailFacets[number][0];
 
 export function productFacetValues(product: Product, getMetadata?: typeof getCatalogMetadata): Record<DetailFacet, string[]> {
   const metadata = getMetadata?.(product);
-  const listingSpecs = Object.entries(product.specifications ?? {}).map(([label, value]) => ({ label, value }));
-  const specs = listingSpecs.length ? listingSpecs : knownProductResearch(product)?.specs ?? [];
+  const specs = Object.entries({
+    ...Object.fromEntries((knownProductResearch(product)?.specs ?? []).map(({ label, value }) => [label, value])),
+    ...product.specifications,
+  }).map(([label, value]) => ({ label, value }));
   const spec = (pattern: RegExp) => specs.filter(({ label }) => pattern.test(label)).map(({ value }) => value).join(" ");
   const description = product.description ?? "";
   const screen = /^(?:laptops|smartphones|tablets)$/i.test(product.category)

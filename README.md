@@ -12,7 +12,13 @@ ShopVerse is an e-commerce storefront with personalized recommendations, a shopp
 
 ## Recommendations and AI Assistant
 
-ShopVerse ranks in-stock suggestions using category affinity and catalog ratings. Search and assistant activity can build a homepage with several shopping interests. A recommendation row can show alternatives from the same category and price range.
+ShopVerse groups signed-in activity by category using searches, product views, wishlist saves, cart additions, and completed purchases. Activity from the last 30 days contributes to category affinity, with its weight halving after ten days. The homepage makes room for several active categories and applies a recorded search budget only to its category. **Not interested** hides that product for the account and **Undo** restores it. Guest search picks and dismissals stay in the browser.
+
+Within each category, candidates score higher when they match search terms, selected brand or color, and known specifications. Products the shopper recently engaged with help estimate preferred price and features. Recommendations exclude unavailable products and respect the category's saved price range. Dismissing a product also lowers the priority of close matches.
+
+**Best products for you** shows one leading match per active interest. **More like your picks** groups up to three alternatives per interest, with a short reason on each card.
+
+The admin overview reports homepage recommendation activity separately for top picks and alternatives. A card counts as seen after half of it is visible for 500 ms, or when a shopper interacts with it directly. Each card exposure can contribute one click, wishlist save, and successful cart addition.
 
 The context-aware **AI Assistant** can find products, answer product questions, compare any two selected results, open account pages, and help manage carts and wishlists. Checkout and account verification use the corresponding ShopVerse screens. Chats start fresh on navigation or reload.
 
@@ -46,7 +52,18 @@ Set-Location backend
 .\mvnw.cmd spring-boot:run
 ```
 
-The API runs on port **8080** and PostgreSQL is exposed on **5433**. The `dev` profile seeds up to **208 listings across 24 categories**. Use `catalog-seed` to load just the catalog. The seeder preserves existing prices and inventory. Sample photos and base catalog data are provided by DummyJSON. Demo prices, stock levels, and seeded ratings are intended for testing. [DummyJSON catalog documentation](https://dummyjson.com/docs/products)
+The API runs on port **8080** and PostgreSQL is exposed on **5433**. The `dev` profile seeds up to **208 listings across 24 categories**. Use `catalog-seed` to load just the catalog. The seeder preserves existing prices and inventory. Sample photos and base catalog data are provided by DummyJSON. Demo prices, stock levels, and sample ratings are intended for testing. [DummyJSON catalog documentation](https://dummyjson.com/docs/products)
+
+Six catalog listings use Notebookcheck's published weighted review score divided by 20. ShopVerse labels these as editorial ratings. Customer review averages come from ShopVerse reviews. Published scores describe the reviewed configuration, and existing catalog ratings take precedence when seeding.
+
+| Product | Editorial rating |
+| --- | ---: |
+| [iPhone 13 Pro](https://www.notebookcheck.net/Apple-iPhone-13-Pro-Review-Bombastic-smartphone-with-minor-weaknesses.572211.0.html) | 4.55 / 5 |
+| [Realme C35](https://www.notebookcheck.net/realme-C35-smartphone-review-Great-features-for-under-200-euros.617088.0.html) | 3.90 / 5 |
+| [Samsung Galaxy S10](https://www.notebookcheck.net/Samsung-Galaxy-S10-Smartphone-Review.414549.0.html) | 4.35 / 5 |
+| [MacBook Pro 14, 2021 M1 Pro](https://www.notebookcheck.net/Apple-MacBook-Pro-14-2021-M1-Pro-Laptop-in-Review-How-much-Pro-do-you-get-with-the-base-model.576665.0.html) | 4.65 / 5 |
+| [Dell XPS 13 9300](https://www.notebookcheck.net/Dell-XPS-13-9300-Laptop-Review-Smaller-but-slower-CPU.458539.0.html) | 4.45 / 5 |
+| [Lenovo Yoga 920](https://www.notebookcheck.net/Lenovo-Yoga-920-13IKB-i7-8550U-FHD-Convertible-Review.260198.0.html) | 4.35 / 5 |
 
 ### 3. Start the React storefront
 
@@ -90,6 +107,8 @@ Then start the backend from that terminal. Gemini receives eligible product ques
 - Order details include an invoice number, in-page PDF preview, and a download action. The PDF reflects the charges recorded by ShopVerse.
 
 ## Verification
+
+Run `node frontend/scripts/evaluate-homepage.mjs` from the repository root with the seeded storefront running. The script uses Playwright with Chromium and scores the first five cards actually rendered in each placement against fixed example judgments. Make Playwright available to Node or set `SHOPVERSE_PLAYWRIGHT` to your local Playwright module path. The browser evaluation keeps its synthetic sessions out of the activity report.
 
 - Run `npm.cmd run lint` and `npm.cmd run build` from `frontend`.
 - Run `.\mvnw.cmd test` from `backend` with PostgreSQL running and the database environment set.

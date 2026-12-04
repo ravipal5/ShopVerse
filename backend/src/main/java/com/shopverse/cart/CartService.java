@@ -6,6 +6,8 @@ import com.shopverse.order.dto.PlaceOrderRequest;
 import com.shopverse.order.entity.Order;
 import com.shopverse.order.entity.OrderStatus;
 import com.shopverse.product.dto.ProductView;
+import com.shopverse.recommendation.ProductInteraction;
+import com.shopverse.recommendation.ProductInteractionRepository;
 import com.shopverse.user.repository.UserRepository;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -29,11 +31,14 @@ public class CartService {
     private final CartUnitRepository units;
     private final InventoryRepository inventory;
     private final UserRepository users;
+    private final ProductInteractionRepository interactions;
 
-    public CartService(CartUnitRepository units, InventoryRepository inventory, UserRepository users) {
+    public CartService(CartUnitRepository units, InventoryRepository inventory, UserRepository users,
+                       ProductInteractionRepository interactions) {
         this.units = units;
         this.inventory = inventory;
         this.users = users;
+        this.interactions = interactions;
     }
 
     @Transactional(readOnly = true)
@@ -65,7 +70,10 @@ public class CartService {
             boolean rejected = removedIds.contains(addition.id())
                 || quantity >= limit || quantity >= stock.getAvailableQuantity();
             units.save(new CartUnit(addition.id(), user, product, rejected));
-            if (!rejected) counts.put(product.getId(), quantity + 1);
+            if (!rejected) {
+                counts.put(product.getId(), quantity + 1);
+                interactions.save(new ProductInteraction(user, product.getId(), ProductInteraction.Type.CART_ADD));
+            }
         }
         units.flush();
         return viewOf(userId, units.findByUser_IdAndRemovedFalseOrderByCreatedAtAscIdAsc(userId));

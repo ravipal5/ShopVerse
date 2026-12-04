@@ -88,6 +88,7 @@ class OrderPlacementTests {
         assertEquals(5, carts.change(customer.getId(), guest, List.of()).items().getFirst().quantity());
         assertEquals(5, carts.change(customer.getId(), List.of(new CartService.Addition(UUID.randomUUID(), product.getId())),
             List.of()).items().getFirst().quantity());
+        assertEquals(product.getCategory(), recommendations.recommend(customer.getEmail()).interests().getFirst().category());
         assertTrue(carts.view(other.getId()).items().isEmpty());
         assertTrue(carts.change(other.getId(), List.of(), List.of(saved.getFirst().id())).items().isEmpty());
         assertEquals(5, carts.view(customer.getId()).items().getFirst().quantity());
@@ -385,6 +386,8 @@ class OrderPlacementTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.products.length()").value(1));
         mvc.perform(get("/api/account/wishlist").session(session)).andExpect(status().isOk())
             .andExpect(jsonPath("$.products[0].id").value(product.getId()));
+        mvc.perform(get("/api/recommendations").session(session))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.interests[0].category").value(product.getCategory()));
         mvc.perform(post("/api/account/wishlist").session(session).cookie(orderCookie)
                 .header("X-XSRF-TOKEN", orderToken).contentType(MediaType.APPLICATION_JSON).content("""
                     {"accountId":%d,"adds":[],"removes":[%d]}
@@ -678,6 +681,150 @@ class OrderPlacementTests {
         mvc.perform(get("/api/product-finder").session(session).param("category", "Smartphones").param("budget", "1.00")
                 .param("query", "unlock with my face").param("personalize", "false"))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].product.id").value(cheaper.getId().intValue()));
+    }
+
+    @Test
+    void keepsMultipleAccountInterestsWithIndependentBudgetsAndRestoresDismissedPicks() throws Exception {
+        var customer = customer();
+        var password = "Interest-test-password-123";
+        customer.setPasswordHash(passwordEncoder.encode(password));
+        var phone = stockedProduct(3);
+        phone.setCategory("Intent phones");
+        var sunglasses = stockedProduct(3);
+        sunglasses.setCategory("Intent sunglasses");
+        var laptop = stockedProduct(3);
+        laptop.setCategory("Intent laptops");
+        laptop.setPrice(new BigDecimal("75000.00"));
+        var expensive = stockedProduct(3);
+        expensive.setCategory(laptop.getCategory());
+        expensive.setPrice(new BigDecimal("95000.00"));
+        entityManager.flush();
+
+        var csrf = mvc.perform(get("/api/auth/csrf")).andReturn().getResponse();
+        var token = JsonPath.<String>read(csrf.getContentAsString(), "$.token");
+        var login = mvc.perform(post("/api/auth/login").cookie(csrf.getCookie("XSRF-TOKEN")).header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"email":"%s","password":"%s"}
+                    """.formatted(customer.getEmail(), password)))
+            .andExpect(status().isOk()).andReturn();
+        var session = (MockHttpSession) login.getRequest().getSession(false);
+        var signedCsrf = mvc.perform(get("/api/auth/csrf").session(session)).andReturn().getResponse();
+        var cookie = signedCsrf.getCookie("XSRF-TOKEN");
+        token = JsonPath.read(signedCsrf.getContentAsString(), "$.token");
+        for (var search : List.of(
+                "{\"category\":\"Intent phones\",\"query\":\"iphone\"}",
+                "{\"category\":\"Intent sunglasses\",\"query\":\"sunglasses\"}",
+                "{\"category\":\"Intent laptops\",\"query\":\"laptop\",\"budget\":80000}")) {
+            mvc.perform(post("/api/shopping-searches").session(session).cookie(cookie).header("X-XSRF-TOKEN", token)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"accountId\":" + customer.getId() + "," + search.substring(1)))
+                .andExpect(status().isNoContent());
+        }
+        entityManager.createQuery("update ShoppingPreference signal set signal.occurredAt = :older where signal.user.id = :userId and signal.category = :category")
+            .setParameter("older", java.time.Instant.now().minus(12, java.time.temporal.ChronoUnit.DAYS))
+            .setParameter("userId", customer.getId()).setParameter("category", phone.getCategory()).executeUpdate();
+        entityManager.clear();
+
+        mvc.perform(get("/api/recommendations").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.interests.length()").value(3))
+            .andExpect(jsonPath("$.groups.length()").value(3))
+            .andExpect(result -> {
+                List<java.util.Map<String, Object>> groups = JsonPath.read(result.getResponse().getContentAsString(), "$.groups");
+                var laptops = groups.stream().filter(group -> "Intent laptops".equals(group.get("category"))).findFirst().orElseThrow();
+                assertEquals("Fits your budget.", JsonPath.parse(laptops).<String>read("$.items[0].reason"));
+            })
+            .andExpect(jsonPath("$.interests[2].category").value(phone.getCategory()))
+            .andExpect(result -> {
+                List<Number> budgets = JsonPath.read(result.getResponse().getContentAsString(),
+                    "$.interests[?(@.category == 'Intent laptops')].budget");
+                assertEquals(1, budgets.size());
+                assertEquals(80000.0, budgets.getFirst().doubleValue());
+            })
+            .andExpect(jsonPath("$.products[?(@.id == " + laptop.getId() + ")]").isNotEmpty())
+            .andExpect(jsonPath("$.products[?(@.id == " + expensive.getId() + ")]").isEmpty());
+        mvc.perform(get("/api/recommendations")).andExpect(jsonPath("$.interests").isEmpty());
+
+        for (boolean dismissed : List.of(true, true, false)) {
+            mvc.perform(put("/api/recommendations/dismissals/{id}", laptop.getId()).session(session).cookie(cookie)
+                    .header("X-XSRF-TOKEN", token).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"accountId\":" + customer.getId() + ",\"dismissed\":" + dismissed + "}"))
+                .andExpect(status().isNoContent());
+            var refresh = mvc.perform(get("/api/recommendations").session(session));
+            if (dismissed) refresh.andExpect(jsonPath("$.dismissedProductIds.length()").value(1))
+                .andExpect(jsonPath("$.products[?(@.id == " + laptop.getId() + ")]").isEmpty())
+                .andExpect(jsonPath("$.groups[?(@.category == 'Intent laptops')]").isEmpty());
+            else refresh.andExpect(jsonPath("$.dismissedProductIds").isEmpty())
+                .andExpect(jsonPath("$.products[?(@.id == " + laptop.getId() + ")]").isNotEmpty());
+        }
+        for (int budget : List.of(1, 80000)) {
+            mvc.perform(put("/api/recommendations/interests/budget").session(session).cookie(cookie)
+                    .header("X-XSRF-TOKEN", token).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"accountId":%d,"category":"Intent laptops","budget":%d}
+                        """.formatted(customer.getId(), budget)))
+                .andExpect(status().isNoContent());
+            mvc.perform(get("/api/recommendations").session(session)).andExpect(status().isOk())
+                .andExpect(result -> {
+                    List<java.util.Map<String, Object>> interests = JsonPath.read(result.getResponse().getContentAsString(), "$.interests");
+                    var laptops = interests.stream().filter(interest -> "Intent laptops".equals(interest.get("category")))
+                        .findFirst().orElseThrow();
+                    assertEquals((double) budget, ((Number) laptops.get("budget")).doubleValue());
+                    assertEquals(budget == 1, laptops.get("noMatchesInPriceRange"));
+                    assertEquals("laptop", laptops.get("query"));
+                    assertEquals(3, interests.size());
+                });
+        }
+    }
+
+    @Test
+    void ranksAnInterestByItsFiltersAndLowersSimilarDismissedProducts() {
+        var shopper = customer();
+        var category = "Preference ranking laptops";
+        var matching = stockedProduct(5);
+        matching.setCategory(category);
+        matching.setColor("Blue");
+        matching.setPrice(new BigDecimal("900"));
+        matching.setSpecifications(java.util.Map.of("Brand", "Acme", "Storage", "512 GB", "Processor", "Intel Core i5"));
+        var similar = stockedProduct(5);
+        similar.setCategory(category);
+        similar.setColor("Blue");
+        similar.setPrice(new BigDecimal("910"));
+        similar.setSpecifications(matching.getSpecifications());
+        var different = stockedProduct(5);
+        different.setCategory(category);
+        different.setColor("Silver");
+        different.setPrice(new BigDecimal("900"));
+        different.setRating(new BigDecimal("4.8"));
+        different.setSpecifications(java.util.Map.of("Brand", "Other", "Storage", "256 GB"));
+        var unavailable = stockedProduct(0);
+        unavailable.setCategory(category);
+        unavailable.setColor(matching.getColor());
+        unavailable.setSpecifications(matching.getSpecifications());
+        unavailable.setPrice(matching.getPrice());
+        var outside = stockedProduct(3);
+        outside.setCategory(category);
+        outside.setPrice(new BigDecimal("650"));
+        outside.setSpecifications(matching.getSpecifications());
+        entityManager.flush();
+
+        recommendations.recordSearch(shopper.getId(), category, "", new BigDecimal("1000"), new BigDecimal("800"),
+            java.util.Map.of("brand", List.of("Acme"), "storage", List.of("512 GB"), "color", List.of("Blue")));
+        var filteredResult = recommendations.recommend(shopper.getEmail());
+        var filtered = filteredResult.products();
+        assertEquals(List.of(matching.getId(), similar.getId(), different.getId()),
+            filtered.stream().map(Product::getId).toList());
+        var group = filteredResult.groups().getFirst();
+        assertEquals(category, group.category());
+        assertEquals(filtered.stream().map(Product::getId).toList(), group.items().stream().map(item -> item.product().id()).toList());
+        assertEquals("Matches your price range and preferred storage.", group.items().getFirst().reason());
+        assertEquals("Fits your price range.", group.items().getLast().reason());
+
+        var secondShopper = customer();
+        different.setRating(null);
+        recommendations.recordSearch(secondShopper.getId(), category, "", new BigDecimal("1000"), new BigDecimal("800"), null);
+        assertEquals(matching.getId(), recommendations.recommend(secondShopper.getEmail()).products().getFirst().getId());
+        recommendations.setDismissed(secondShopper.getId(), matching.getId(), true);
+        assertEquals(List.of(different.getId(), similar.getId()),
+            recommendations.recommend(secondShopper.getEmail()).products().stream().map(Product::getId).toList());
     }
 
     private User customer() {

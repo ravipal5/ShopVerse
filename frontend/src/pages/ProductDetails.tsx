@@ -124,7 +124,9 @@ function ProductDetailContent({ id }: { id: number }) {
                 </div>
                 <WishlistButton product={product} />
               </div>
-              {product.rating != null && <p className="mt-3 text-sm text-amber-800">Catalog rating: ★ {product.rating} / 5</p>}
+              {product.rating != null && <p className="mt-3 text-sm text-amber-800">
+                {product.specifications?.["Rating basis"] ? "Editorial rating" : "Catalog rating"}: ★ {product.rating} / 5
+              </p>}
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#e5e5dd] pt-5">
                 <p className="flex flex-wrap items-baseline gap-3">
                   <span className="text-3xl font-semibold tracking-tight text-slate-950">{formatOrderPrice(product.price)}</span>

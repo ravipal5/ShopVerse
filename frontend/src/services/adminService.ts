@@ -1,4 +1,5 @@
 import type { SavedAddress } from "./orderService";
+import type { HomepagePlacement } from "./homepageMetrics";
 
 export type OrderStatus = "PENDING_PAYMENT" | "PLACED" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
 
@@ -28,6 +29,14 @@ export type DashboardData = {
   registrations: ChartPoint[]; categories: ChartPoint[]; onlineIds: number[];
 };
 export type CustomerDetails = { customer: Customer; addresses: SavedAddress[] };
+export type HomepageMetric = {
+  placement: HomepagePlacement; impressions: number; clicks: number; saves: number; cartAdds: number;
+};
+export type HomepageMetrics = {
+  days: number;
+  rows: HomepageMetric[];
+  products: (HomepageMetric & { productId: number; name: string })[];
+};
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
 

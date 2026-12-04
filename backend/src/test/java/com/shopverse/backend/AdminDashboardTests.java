@@ -43,11 +43,53 @@ class AdminDashboardTests {
     @Autowired private InventoryRepository inventory;
     @Autowired private OrderService orders;
     @Autowired private PasswordEncoder passwords;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(web).addFilters(springSecurityFilterChain).build();
+    }
+
+    @Test
+    void tracksOnlyOneActionPerHomepageExposureAndSeparatesPlacements() throws Exception {
+        var product = new Product();
+        product.setName("Homepage measurement fixture");
+        product.setCategory("Test");
+        product.setPrice(new BigDecimal("25.00"));
+        products.saveAndFlush(product);
+        var admin = signIn(createUser(true).getEmail());
+        var csrf = mvc.perform(get("/api/auth/csrf")).andReturn().getResponse();
+        String token = JsonPath.read(csrf.getContentAsString(), "$.token");
+        var cookie = csrf.getCookie("XSRF-TOKEN");
+        var topId = UUID.randomUUID();
+        var alternativeId = UUID.randomUUID();
+        String payload = """
+            {"exposureId":"%s","productId":%d,"placement":"%s","slot":%d,"action":"%s"}
+            """;
+        var topClick = payload.formatted(topId, product.getId(), "TOP_PICKS", 1, "CLICK");
+        mvc.perform(post("/api/recommendations/homepage-activity").contentType(MediaType.APPLICATION_JSON).content(topClick))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/homepage-metrics")).andExpect(status().isForbidden());
+        for (String event : List.of(topClick, topClick,
+            payload.formatted(topId, product.getId(), "ALTERNATIVES", 2, "SAVE"),
+            payload.formatted(alternativeId, product.getId(), "ALTERNATIVES", 2, "IMPRESSION"),
+            payload.formatted(alternativeId, product.getId(), "ALTERNATIVES", 2, "SAVE"),
+            payload.formatted(alternativeId, product.getId(), "ALTERNATIVES", 2, "CART"))) {
+            mvc.perform(post("/api/recommendations/homepage-activity").cookie(cookie).header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON).content(event)).andExpect(status().isNoContent());
+        }
+        assertEquals(1, jdbc.queryForObject("""
+            select count(*) from homepage_exposures
+            where id = ? and placement = 'TOP_PICKS' and clicked_at is not null and saved_at is null
+            """, Integer.class, topId));
+        assertEquals(1, jdbc.queryForObject("""
+            select count(*) from homepage_exposures
+            where id = ? and placement = 'ALTERNATIVES' and slot = 2 and saved_at is not null and carted_at is not null
+            """, Integer.class, alternativeId));
+        mvc.perform(get("/api/admin/homepage-metrics").session(admin.session()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].placement").value("TOP_PICKS"))
+            .andExpect(jsonPath("$.rows[1].placement").value("ALTERNATIVES"));
     }
 
     @Test

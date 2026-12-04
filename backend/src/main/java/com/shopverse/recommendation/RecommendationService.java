@@ -8,26 +8,37 @@ import com.shopverse.product.dto.ProductView;
 import com.shopverse.product.repository.ProductRepository;
 import com.shopverse.user.repository.UserRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.math.BigDecimal;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import java.util.stream.Collectors;
 
 @Service
 public class RecommendationService {
     private static final int LIMIT = 4;
+    private static final int INTEREST_WINDOW_DAYS = 30;
+    private static final double HALF_LIFE_SECONDS = 10 * ChronoUnit.DAYS.getDuration().toSeconds();
+    private static final Pattern PRIVATE_QUERY = Pattern.compile(
+        "@|https?://|(?:\\d[ .()-]*){10}|\\b(?:password|otp|passcode|cvv|card number|street address)\\b",
+        Pattern.CASE_INSENSITIVE);
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]+");
     private static final Pattern MUST_HAVE = Pattern.compile("\\b(?:must have|required|essential)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern IPHONE_MODEL = Pattern.compile("\\biphone\\s+(\\d{1,2}|x[rs]?)\\b", Pattern.CASE_INSENSITIVE);
@@ -39,14 +50,17 @@ public class RecommendationService {
     private final ProductInteractionRepository interactions;
     private final ProductRepository products;
     private final UserRepository users;
+    private final ShoppingPreferenceRepository preferences;
 
     public RecommendationService(InventoryRepository inventory, OrderRepository orders,
-            ProductInteractionRepository interactions, ProductRepository products, UserRepository users) {
+            ProductInteractionRepository interactions, ProductRepository products, UserRepository users,
+            ShoppingPreferenceRepository preferences) {
         this.inventory = inventory;
         this.orders = orders;
         this.interactions = interactions;
         this.products = products;
         this.users = users;
+        this.preferences = preferences;
     }
 
     @Transactional
@@ -59,44 +73,188 @@ public class RecommendationService {
         interactions.save(new ProductInteraction(user, productId, type));
     }
 
+    @Transactional
+    public void recordSearch(Long accountId, String category, String query, BigDecimal budget,
+                             BigDecimal minimumPrice, Map<String, List<String>> filters) {
+        if (PRIVATE_QUERY.matcher(query).find()) return;
+        validatePriceRange(minimumPrice, budget);
+        var canonical = products.findMatchingCategories(category.strip()).stream().sorted().findFirst();
+        if (canonical.isEmpty()) return;
+        var user = users.findForUpdateById(accountId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        var normalizedQuery = String.join(" ", words(query));
+        var safeFilters = new HashMap<String, List<String>>();
+        if (filters != null) filters.forEach((key, values) -> {
+            if (!InterestRanking.FILTERS.contains(key)) return;
+            var safe = values.stream().map(String::strip).filter(value -> !value.equals("__unspecified__"))
+                .filter(value -> !value.isBlank() && !PRIVATE_QUERY.matcher(value).find()).distinct().toList();
+            if (!safe.isEmpty()) safeFilters.put(key, safe);
+        });
+        preferences.save(ShoppingPreference.search(user, canonical.get(), normalizedQuery, budget, minimumPrice, safeFilters));
+    }
+
+    @Transactional
+    public void updateInterestBudget(Long accountId, String category, BigDecimal minimumPrice, BigDecimal budget) {
+        validatePriceRange(minimumPrice, budget);
+        users.findForUpdateById(accountId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        var since = Instant.now().minus(INTEREST_WINDOW_DAYS, ChronoUnit.DAYS);
+        preferences.findFirstByUser_IdAndTypeAndCategoryAndOccurredAtAfterOrderByOccurredAtDescIdDesc(
+                accountId, ShoppingPreference.Type.SEARCH, category, since)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Saved shopping interest not found"))
+            .updatePriceRange(minimumPrice, budget);
+    }
+
+    private static void validatePriceRange(BigDecimal minimumPrice, BigDecimal budget) {
+        if (minimumPrice != null && budget != null && minimumPrice.compareTo(budget) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Minimum price exceeds the search budget");
+        }
+    }
+
+    @Transactional
+    public void setDismissed(Long accountId, Long productId, boolean dismissed) {
+        var user = users.findForUpdateById(accountId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        var existing = preferences.findByUser_IdAndTypeAndProductId(accountId, ShoppingPreference.Type.DISMISSAL, productId);
+        if (!dismissed) {
+            existing.ifPresent(preferences::delete);
+        } else if (existing.isEmpty()) {
+            var product = products.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+            preferences.save(ShoppingPreference.dismissal(user, product.getCategory(), productId));
+        }
+    }
+
     @Transactional(readOnly = true)
     public Recommendations recommend(String email) {
-        var categoryQuantities = new HashMap<String, Long>();
+        return recommend(email, LIMIT, true);
+    }
+
+    Recommendations recommend(String email, int limit, boolean usePreferenceFit) {
+        var now = Instant.now();
+        var since = now.minus(INTEREST_WINDOW_DAYS, ChronoUnit.DAYS);
+        var categoryScores = new HashMap<String, Double>();
+        var latestSearches = new HashMap<String, ShoppingPreference>();
         var orderedIds = new HashSet<Long>();
+        var dismissedIds = new HashSet<Long>();
+        var rejectionWeights = new HashMap<Long, Double>();
+        var anchorWeights = new HashMap<Long, Double>();
+        var counts = new HashMap<String, Integer>();
         if (email != null) {
             for (var order : orders.findOrderedProducts(email, List.of(OrderStatus.CANCELLED, OrderStatus.PENDING_PAYMENT))) {
-                categoryQuantities.merge(order.getCategory(), 5 * order.getQuantity(), Long::sum);
+                var occurred = order.getOccurredAt().toInstant(ZoneOffset.UTC);
+                if (occurred.isAfter(since)) {
+                    double weight = Math.min(10, order.getQuantity()) * 5 * decay(occurred, now);
+                    categoryScores.merge(order.getCategory(), weight, Double::sum);
+                    anchorWeights.merge(order.getProductId(), weight, Double::sum);
+                }
                 orderedIds.add(order.getProductId());
             }
-            for (var signal : interactions.findRecentCategorySignals(email, Instant.now().minus(30, ChronoUnit.DAYS))) {
-                long weight = signal.getType() == ProductInteraction.Type.CART_ADD ? 3 : 1;
-                categoryQuantities.merge(signal.getCategory(), weight * Math.min(signal.getQuantity(), 10), Long::sum);
+            for (var signal : preferences.findByUser_EmailAndType(email, ShoppingPreference.Type.DISMISSAL)) {
+                dismissedIds.add(signal.getProductId());
+                if (signal.getOccurredAt().isAfter(since)) {
+                    rejectionWeights.put(signal.getProductId(), decay(signal.getOccurredAt(), now));
+                }
+            }
+            for (var signal : interactions.findRecentCategorySignals(email, since, PageRequest.of(0, 500))) {
+                double weight = (signal.getType() == ProductInteraction.Type.CART_ADD ? 3 : 1) * decay(signal.getOccurredAt(), now);
+                if (addSignal(categoryScores, counts, signal.getCategory(), signal.getType().name(), weight)) {
+                    anchorWeights.merge(signal.getProductId(), weight, Double::sum);
+                }
+            }
+            for (var signal : interactions.findWishlistSignals(email, since, PageRequest.of(0, 200))) {
+                double weight = signal.getOccurredAt() == null ? 1 : 4 * decay(signal.getOccurredAt(), now);
+                if (addSignal(categoryScores, counts, signal.getCategory(), "WISHLIST", weight)) {
+                    anchorWeights.merge(signal.getProductId(), weight, Double::sum);
+                }
+            }
+            for (var signal : preferences.findTop200ByUser_EmailAndTypeAndOccurredAtAfterOrderByOccurredAtDescIdDesc(
+                    email, ShoppingPreference.Type.SEARCH, since)) {
+                latestSearches.putIfAbsent(signal.getCategory(), signal);
+                addSignal(categoryScores, counts, signal.getCategory(), "SEARCH", 2 * decay(signal.getOccurredAt(), now));
             }
         }
 
-        long maxQuantity = categoryQuantities.values().stream().mapToLong(Long::longValue).max().orElse(1L);
+        double maxScore = categoryScores.values().stream().mapToDouble(Double::doubleValue).max().orElse(1);
         var candidates = inventory.findInStockProducts().stream()
-            .filter(product -> !orderedIds.contains(product.getId()))
+            .filter(product -> !orderedIds.contains(product.getId()) && !dismissedIds.contains(product.getId()))
             .toList();
         boolean personalized = candidates.stream()
-            .anyMatch(product -> categoryQuantities.containsKey(product.getCategory()));
-        var ranked = candidates.stream()
-            .filter(product -> !personalized || categoryQuantities.containsKey(product.getCategory()))
-            .sorted(Comparator.<Product>comparingDouble(
-                product -> score(product, categoryQuantities, maxQuantity)).reversed()
-                .thenComparing(Product::getId))
-            .limit(LIMIT)
+            .anyMatch(product -> categoryScores.containsKey(product.getCategory()));
+        var references = new HashSet<>(anchorWeights.keySet());
+        references.addAll(rejectionWeights.keySet());
+        var anchors = new HashMap<String, List<InterestRanking.Anchor>>();
+        var rejected = new HashMap<String, List<InterestRanking.Anchor>>();
+        var referenceProducts = references.isEmpty() ? List.<Product>of() : products.findAllById(references);
+        for (var product : referenceProducts) {
+            if (rejectionWeights.containsKey(product.getId())) {
+                rejected.computeIfAbsent(product.getCategory(), key -> new ArrayList<>())
+                    .add(InterestRanking.anchor(product, rejectionWeights.get(product.getId())));
+            } else if (!dismissedIds.contains(product.getId())) {
+                anchors.computeIfAbsent(product.getCategory(), key -> new ArrayList<>())
+                    .add(InterestRanking.anchor(product, anchorWeights.get(product.getId())));
+            }
+        }
+        var ranked = candidates.stream().filter(product -> !personalized || categoryScores.containsKey(product.getCategory()))
+            .filter(product -> withinRange(product, latestSearches.get(product.getCategory())))
+            .map(product -> {
+                double fit = usePreferenceFit ? InterestRanking.fit(product, latestSearches.get(product.getCategory()),
+                    anchors.getOrDefault(product.getCategory(), List.of()), rejected.getOrDefault(product.getCategory(), List.of())) : 0;
+                return new RankedProduct(product, score(product, categoryScores, maxScore) + 0.75 * fit);
+            })
+            .sorted(Comparator.comparingDouble(RankedProduct::score).reversed().thenComparing(entry -> entry.product().getId()))
+            .map(RankedProduct::product)
             .toList();
-        return new Recommendations(personalized, ranked, Set.copyOf(orderedIds));
+        var seenCategories = new HashSet<String>();
+        var categoryLeaders = ranked.stream().filter(product -> seenCategories.add(product.getCategory())).toList();
+        var interests = categoryScores.entrySet().stream()
+            .sorted(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+            .map(entry -> {
+                String category = entry.getKey();
+                var search = latestSearches.get(category);
+                var budget = search == null ? null : search.getBudget();
+                var minimumPrice = search == null ? null : search.getMinimumPrice();
+                return new Interest(category, search == null ? null : search.getQuery(), budget, minimumPrice,
+                    entry.getValue(), (budget != null || minimumPrice != null) && !seenCategories.contains(category));
+            }).toList();
+        var picks = personalized ? Stream.concat(categoryLeaders.stream(), ranked.stream()).distinct().limit(limit).toList()
+            : usePreferenceFit ? ColdStartRanking.select(ranked, limit) : ranked.stream().limit(limit).toList();
+        var groups = personalized ? ranked.stream()
+            .collect(Collectors.groupingBy(Product::getCategory, LinkedHashMap::new, Collectors.toList()))
+            .entrySet().stream().map(entry -> new RecommendationGroup(entry.getKey(), entry.getValue().stream()
+                .limit(7).map(product -> new ExplainedProduct(ProductView.from(product),
+                    InterestRanking.reason(product, latestSearches.get(entry.getKey()),
+                        anchors.getOrDefault(entry.getKey(), List.of())))).toList()))
+            .toList() : List.<RecommendationGroup>of();
+        return new Recommendations(personalized, picks, Set.copyOf(orderedIds), Set.copyOf(dismissedIds), interests, groups);
     }
 
-    private double score(Product product, Map<String, Long> categoryQuantities, long maxQuantity) {
-        double affinity = (double) categoryQuantities.getOrDefault(product.getCategory(), 0L) / maxQuantity;
+    private static double decay(Instant occurred, Instant now) {
+        return Math.pow(0.5, Math.max(0, ChronoUnit.SECONDS.between(occurred, now)) / HALF_LIFE_SECONDS);
+    }
+
+    private static boolean withinRange(Product product, ShoppingPreference search) {
+        return search == null || (search.getBudget() == null || product.getPrice().compareTo(search.getBudget()) <= 0)
+            && (search.getMinimumPrice() == null || product.getPrice().compareTo(search.getMinimumPrice()) >= 0);
+    }
+
+    private static boolean addSignal(Map<String, Double> scores, Map<String, Integer> counts, String category, String type, double weight) {
+        if (counts.merge(category + "\u0000" + type, 1, Integer::sum) > 10) return false;
+        scores.merge(category, weight, Double::sum);
+        return true;
+    }
+    private double score(Product product, Map<String, Double> categoryScores, double maxScore) {
+        double affinity = categoryScores.getOrDefault(product.getCategory(), 0.0) / maxScore;
         double rating = product.getRating() == null ? 0 : product.getRating().doubleValue();
         return 0.7 * affinity + 0.3 * Math.clamp(rating / 5, 0, 1);
     }
 
-    public record Recommendations(boolean personalized, List<Product> products, Set<Long> purchasedProductIds) {}
+    private record RankedProduct(Product product, double score) {}
+    public record Interest(String category, String query, BigDecimal budget, BigDecimal minimumPrice, double score,
+                           boolean noMatchesInPriceRange) {}
+    public record ExplainedProduct(ProductView product, String reason) {}
+    public record RecommendationGroup(String category, List<ExplainedProduct> items) {}
+    public record Recommendations(boolean personalized, List<Product> products, Set<Long> purchasedProductIds,
+                                  Set<Long> dismissedProductIds, List<Interest> interests, List<RecommendationGroup> groups) {}
 
     @Transactional(readOnly = true)
     public List<ProductMatch> findMatches(String category, BigDecimal budget, String query, Set<PhoneFeature> required,

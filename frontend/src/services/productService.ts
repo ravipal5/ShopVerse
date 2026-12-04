@@ -32,7 +32,16 @@ export interface RecommendationResult {
   personalized: boolean;
   products: Product[];
   purchasedProductIds: number[];
+  dismissedProductIds: number[];
+  interests: RecommendationInterest[];
+  groups: { category: string; items: ExplainedRecommendation[] }[];
 }
+
+export type ExplainedRecommendation = { product: Product; reason?: string };
+export type RecommendationInterest = {
+  category: string; query: string | null; budget: number | null; minimumPrice: number | null; score: number;
+  noMatchesInPriceRange: boolean;
+};
 
 export type ProductMatch = { product: Product; matchedTerms: string[]; catalogFeatures: string[] };
 
@@ -69,18 +78,36 @@ export async function findProductMatches(params: URLSearchParams, signal: AbortS
 }
 
 const pendingInteractions = new Set<Promise<void>>();
+const dismissalWrites = new Map<string, Promise<void>>();
 
 export function recordProductInteraction(productId: number, type: "PRODUCT_VIEW" | "CART_ADD") {
+  return recordShoppingActivity("/api/product-interactions", { productId, type });
+}
+
+export function recordShoppingSearch(accountId: number, request: import("./shoppingRequest").ShoppingRequest) {
+  return recordShoppingActivity("/api/shopping-searches", { accountId, ...request });
+}
+
+export function saveRecommendationDismissal(accountId: number, productId: number, dismissed: boolean) {
+  const key = `${accountId}:${productId}`;
+  const write = recordShoppingActivity(`/api/recommendations/dismissals/${productId}`,
+    { accountId, dismissed }, "PUT", dismissalWrites.get(key));
+  dismissalWrites.set(key, write);
+  void write.then(() => { if (dismissalWrites.get(key) === write) dismissalWrites.delete(key); });
+}
+
+function recordShoppingActivity(path: string, body: object, method = "POST", previous?: Promise<void>) {
   const send = async () => {
+    await previous;
     const signal = AbortSignal.timeout(2500);
     const csrf = await fetch(`${API_BASE_URL}/api/auth/csrf`, { credentials: "include", signal });
     if (!csrf.ok) return;
     const { token } = await csrf.json();
-    await fetch(`${API_BASE_URL}/api/product-interactions`, {
-      method: "POST",
+    await fetch(`${API_BASE_URL}${path}`, {
+      method,
       credentials: "include",
       headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": token },
-      body: JSON.stringify({ productId, type }),
+      body: JSON.stringify(body),
       signal,
     });
   };
@@ -89,6 +116,7 @@ export function recordProductInteraction(productId: number, type: "PRODUCT_VIEW"
   });
   pendingInteractions.add(pending);
   void pending.then(() => pendingInteractions.delete(pending));
+  return pending;
 }
 
 export async function getRecommendations(signal: AbortSignal): Promise<RecommendationResult> {

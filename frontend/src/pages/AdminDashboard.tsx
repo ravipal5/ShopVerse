@@ -5,7 +5,7 @@ import { AdminRecordEditor, CustomerEditor, OrderEditor } from "../components/Ad
 import Icon from "../components/Icon";
 import ShopVerseLogo from "../components/ShopVerseLogo";
 import { useAuth } from "../context/AuthContext";
-import { getAdminData, statusLabels, type AdminOrder, type Customer, type DashboardData, type OrderStatus } from "../services/adminService";
+import { getAdminData, statusLabels, type AdminOrder, type Customer, type DashboardData, type HomepageMetric, type HomepageMetrics, type OrderStatus } from "../services/adminService";
 import { formatOrderPrice } from "../services/orderService";
 
 const navigation = [
@@ -43,6 +43,7 @@ function Dashboard({ name }: { name: string }) {
   const [params, setParams] = useSearchParams();
   const current = navigation.find((item) => item.id === params.get("view")) ?? navigation[0];
   const [data, setData] = useState<DashboardData>();
+  const [homepageMetrics, setHomepageMetrics] = useState<HomepageMetrics>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -60,8 +61,14 @@ function Dashboard({ name }: { name: string }) {
     setLoading(true);
     setError("");
     try {
-      const result = await getAdminData<DashboardData>("/dashboard", controller.signal);
-      if (!controller.signal.aborted) setData(result);
+      const [result, metrics] = await Promise.all([
+        getAdminData<DashboardData>("/dashboard", controller.signal),
+        getAdminData<HomepageMetrics>("/homepage-metrics", controller.signal).catch(() => undefined),
+      ]);
+      if (!controller.signal.aborted) {
+        setData(result);
+        setHomepageMetrics(metrics);
+      }
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load the dashboard.");
     } finally {
@@ -161,6 +168,7 @@ function Dashboard({ name }: { name: string }) {
               <Metric label="Online now" value={data.customers.filter(({ id }) => online.has(id)).length} icon="user" note="Active in the last 2 minutes" />
             </div>
             <AdminCharts registrations={data.registrations} categories={data.categories} />
+            <HomepageMetricsPanel metrics={homepageMetrics} />
             <OrdersTable title="Recent orders" orders={data.orders.slice(0, 6)} onSelect={setSelectedOrder} />
           </div>
         )}
@@ -235,6 +243,32 @@ function Dashboard({ name }: { name: string }) {
         }} />}
     </div>
   );
+}
+
+function HomepageMetricsPanel({ metrics }: { metrics?: HomepageMetrics }) {
+  const placementName = (row: HomepageMetric) => row.placement === "TOP_PICKS" ? "Top picks" : "Alternatives";
+  const counts = (row: HomepageMetric) => <>
+    <td className={td}>{row.impressions}</td><td className={td}>{row.clicks}</td>
+    <td className={td}>{row.saves}</td><td className={td}>{row.cartAdds}</td>
+    <td className={td}>{row.impressions ? `${(100 * row.clicks / row.impressions).toFixed(1)}%` : "—"}</td>
+  </>;
+  if (!metrics) return <p className="rounded-xl bg-white p-4 text-sm text-slate-600">Homepage recommendation metrics are unavailable.</p>;
+  const columns = ["Seen", "Clicked", "Saved", "Added to cart", "Click rate"];
+  return <div className="space-y-3">
+    <Table title={`Homepage recommendations · Last ${metrics.days} days`} headers={["Placement", ...columns]}
+      emptyMessage="No homepage recommendation activity yet.">
+      {metrics.rows.map((row) => <tr key={row.placement}>
+        <th scope="row" className={`${td} text-left font-semibold`}>{placementName(row)}</th>{counts(row)}
+      </tr>)}
+    </Table>
+    <Table title="Most seen cards by placement" headers={["Product", "Placement", ...columns]}
+      emptyMessage="Product activity will appear once shoppers see recommendation cards.">
+      {metrics.products.map((row) => <tr key={`${row.placement}:${row.productId}`}>
+        <td className={td}><Link to={`/products/${row.productId}`} className="font-semibold text-[#17463a] hover:underline">{row.name}</Link></td>
+        <td className={td}>{placementName(row)}</td>{counts(row)}
+      </tr>)}
+    </Table>
+  </div>;
 }
 
 function Metric({ label, value, icon, note }: { label: string; value: number; icon: Parameters<typeof Icon>[0]["name"]; note?: string }) {

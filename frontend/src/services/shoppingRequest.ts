@@ -1,6 +1,8 @@
 import { normalizeCatalogQuery } from "./catalogSearch";
 
-export type ShoppingRequest = { query: string; category: string; budget?: number };
+export type ShoppingRequest = {
+  query: string; category: string; budget?: number; minimumPrice?: number; filters?: Record<string, string[]>;
+};
 
 const budgetExpression = /\b(?:under|below|up to|within|at most|budget(?: of)?|max(?:imum)?)\s*[:=]?\s*(?:₹|inr\s*|rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)\s*(k|lakh|lac|thousand)?\b/i;
 const aliases: Record<string, string> = {

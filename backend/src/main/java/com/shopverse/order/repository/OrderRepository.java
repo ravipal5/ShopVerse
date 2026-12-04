@@ -63,10 +63,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Query("""
         select item.product.id as productId, item.product.category as category,
-               sum(item.quantity) as quantity
+               sum(item.quantity) as quantity, item.order.createdAt as occurredAt
         from OrderItem item
         where item.order.user.email = :email and item.order.status not in :excludedStatuses
-        group by item.product.id, item.product.category
+        group by item.product.id, item.product.category, item.order.createdAt
         """)
     List<OrderedProduct> findOrderedProducts(String email, List<OrderStatus> excludedStatuses);
 
@@ -74,5 +74,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
         Long getProductId();
         String getCategory();
         Long getQuantity();
+        LocalDateTime getOccurredAt();
     }
 }

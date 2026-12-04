@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { maxProductQuantity, recordProductInteraction, type Product } from "../services/productService";
+import { maxProductQuantity, type Product } from "../services/productService";
 import { getAccountData, getOrderData, updateAccountData, type OrderSummary } from "../services/orderService";
 import { useAuth } from "./AuthContext";
 
@@ -215,7 +215,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const cart = await changeCart(session, [{ id, productId: product.id }], []);
         const added = cart.items.some((item) => item.unitIds.includes(id));
         if (!added) throw new Error("The stock or quantity limit for this product has been reached.");
-        recordProductInteraction(product.id, "CART_ADD");
         return true;
       });
     }
@@ -240,7 +239,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const adds = change > 0 ? Array.from({ length: count }, () => ({ id: crypto.randomUUID(), productId })) : [];
         const removes = change < 0 ? item.unitIds.slice(-count) : [];
         const updated = await changeCart(session, adds, removes);
-        if (adds.some(({ id }) => updated.items.some((entry) => entry.unitIds.includes(id)))) recordProductInteraction(productId, "CART_ADD");
         return (updated.items.find((entry) => entry.product.id === productId)?.quantity ?? 0)
           === Math.max(0, item.quantity + change);
       });

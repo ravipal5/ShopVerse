@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { getRecommendations, type Product, type RecommendationResult } from "../services/productService";
-import { comparablePrice, comparisonPlatform, normalizeCatalogQuery, phonePlatform, shortlistRelatedProducts } from "../services/catalogSearch";
+import { getRecommendations, saveRecommendationDismissal, type ExplainedRecommendation, type Product, type RecommendationResult } from "../services/productService";
+import { comparablePrice, normalizeCatalogQuery, phonePlatform, shortlistRelatedProducts } from "../services/catalogSearch";
 import RecommendationRail from "./RecommendationRail";
+import InterestBudgetNotice from "./InterestBudgetNotice";
+import FeaturedProductCarousel from "./FeaturedProductCarousel";
 import Icon from "./Icon";
 import ShopVerseLogo from "./ShopVerseLogo";
 
@@ -16,25 +18,14 @@ function readDismissed(key: string): number[] {
   }
 }
 
-function mixInterestCategories(products: Product[]) {
-  const categories = new Map<string, Product[]>();
-  for (const product of products) {
-    const category = normalizeCatalogQuery(product.category);
-    const group = categories.get(category) ?? [];
-    group.push(product);
-    categories.set(category, group);
-  }
-  const mixed: Product[] = [];
-  for (let index = 0; mixed.length < products.length; index++) {
-    for (const group of categories.values()) {
-      if (group[index]) mixed.push(group[index]);
-    }
-  }
-  return mixed;
+function alternativeFits(lead: Product, candidate: Product) {
+  const platform = phonePlatform(lead);
+  return !platform || phonePlatform(candidate) === platform || comparablePrice(lead, candidate);
 }
 
-export default function Recommendations({ signedIn, recent, catalog, fallback, onAssistant }: {
+export default function Recommendations({ signedIn, recent, catalog, fallback, onAssistant, onChooseCategory }: {
   signedIn: boolean; recent: Product[]; catalog: Product[]; fallback: Product[]; onAssistant: () => void;
+  onChooseCategory: (category: string) => void;
 }) {
   const { user } = useAuth();
   const dismissalKey = `shopverse:discovery-dismissed:${user?.id ?? "guest"}`;
@@ -42,6 +33,7 @@ export default function Recommendations({ signedIn, recent, catalog, fallback, o
   const [failed, setFailed] = useState(false);
   const [dismissed, setDismissed] = useState(() => readDismissed(dismissalKey));
   const [lastDismissal, setLastDismissal] = useState<Product>();
+  const [budgetUpdate, setBudgetUpdate] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,7 +45,7 @@ export default function Recommendations({ signedIn, recent, catalog, fallback, o
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, []);
+  }, [lastDismissal, budgetUpdate]);
 
   function storeDismissed(ids: number[]) {
     setDismissed(ids);
@@ -65,35 +57,77 @@ export default function Recommendations({ signedIn, recent, catalog, fallback, o
   }
 
   function dismiss(product: Product) {
-    storeDismissed([...new Set([...readDismissed(dismissalKey), ...dismissed, product.id])]);
+    if (user && result) {
+      setResult({ ...result, dismissedProductIds: [...new Set([...(result.dismissedProductIds ?? []), product.id])] });
+      saveRecommendationDismissal(user.id, product.id, true);
+    } else {
+      storeDismissed([...new Set([...readDismissed(dismissalKey), ...dismissed, product.id])]);
+      if (user) saveRecommendationDismissal(user.id, product.id, true);
+    }
     setLastDismissal(product);
   }
 
   const purchased = new Set(result?.purchasedProductIds ?? []);
-  const hidden = new Set(dismissed);
-  const allowed = (product: Product) => !purchased.has(product.id) && !hidden.has(product.id);
-  const saved = recent.filter(allowed);
-  const recommendations = result?.products ?? (failed ? fallback : []);
-  const candidates = saved.length && !result?.personalized ? saved : [...saved, ...recommendations];
-  const unique = [...new Map(candidates.map((product) => [product.id, product])).values()];
-  const picks = signedIn && !result && !failed ? []
-    : mixInterestCategories(unique.filter((product) => product.availableQuantity > 0 && allowed(product)));
-  const featured = picks.find((product) => product.image);
-  const available = catalog.filter(allowed);
-  const used = new Set(picks.map((product) => product.id));
-  const leadPhone = picks.find((product) => phonePlatform(product));
-  const singlePlatform = comparisonPlatform(picks);
-  const relatedTo = new Map<number, string>();
-  const related = picks.flatMap((pick) => {
-    const candidates = available.filter((candidate) => !used.has(candidate.id)
-      && (!leadPhone || !singlePlatform || !phonePlatform(pick) || comparablePrice(leadPhone, candidate)));
-    const [match] = shortlistRelatedProducts(candidates, [pick], 1);
-    if (!match) return [];
-    used.add(match.id);
-    relatedTo.set(match.id, pick.name);
-    return [match];
-  });
-  const competitor = picks.length > 0 && picks.every((product) => phonePlatform(product)) ? comparisonPlatform(picks) : undefined;
+  const hidden = new Set([...dismissed, ...(result?.dismissedProductIds ?? [])]);
+  const interests = new Map(result?.interests?.map((interest) => [interest.category, interest]) ?? []);
+  const allowed = (product: Product) => {
+    const interest = interests.get(product.category);
+    return product.availableQuantity > 0 && !purchased.has(product.id) && !hidden.has(product.id)
+      && product.price <= (interest?.budget ?? Infinity) && product.price >= (interest?.minimumPrice ?? 0);
+  };
+  const loading = signedIn && !result && !failed;
+  const groups = new Map<string, { category: string; lead: ExplainedRecommendation; alternatives: ExplainedRecommendation[] }>();
+  for (const { category, items } of result?.groups ?? []) {
+    const [lead, ...others] = items.filter(({ product }) => allowed(product));
+    if (lead) groups.set(normalizeCatalogQuery(category), { category, lead,
+      alternatives: others.filter(({ product }) => alternativeFits(lead.product, product)).slice(0, 3) });
+  }
+  if (!loading && recent.length) {
+    const available = catalog.filter(allowed);
+    for (const product of recent) {
+      const category = normalizeCatalogQuery(product.category);
+      if (!allowed(product) || groups.has(category) || interests.has(product.category)) continue;
+      const matches = new Map<number, ExplainedRecommendation>();
+      for (const candidate of recent) {
+        if (candidate.id !== product.id && normalizeCatalogQuery(candidate.category) === category
+          && allowed(candidate) && alternativeFits(product, candidate)) {
+          matches.set(candidate.id, { product: candidate, reason: "From a recent product search." });
+        }
+      }
+      for (const candidate of shortlistRelatedProducts(available, [product], 3)) {
+        if (!matches.has(candidate.id)) {
+          matches.set(candidate.id, { product: candidate, reason: "A comparable option in this category." });
+        }
+      }
+      groups.set(category, { category: product.category, lead: { product, reason: "From a recent product search." },
+        alternatives: [...matches.values()].slice(0, 3) });
+    }
+  }
+  const interestGroups = [...groups.values()];
+  const blockedInterests = (result?.interests ?? []).filter((interest) => interest.noMatchesInPriceRange);
+  const picks = interestGroups.length ? interestGroups.map(({ lead }) => lead)
+    : blockedInterests.length ? [] : (result?.products ?? (failed ? fallback : [])).filter(allowed).map((product) => ({ product }));
+  const featured = picks.map(({ product }) => product).filter((product) => product.image);
+  if (featured.length === 1) {
+    featured.push(...interestGroups.flatMap((group) => group.alternatives)
+      .map(({ product }) => product).filter((product) => product.image).slice(0, 3));
+  }
+  const alternatives = interestGroups.filter((group) => group.alternatives.length > 0);
+  const firstVisit = !loading && !interests.size && !recent.length;
+  const availableCategories = new Set(catalog.filter((product) => product.availableQuantity > 0).map((product) => product.category));
+  const starterCategories = firstVisit ? [...new Set([
+    "Smartphones", "Laptops", "Sunglasses", "Beauty", "Furniture", "Kitchen Accessories", ...availableCategories,
+  ])].filter((category) => availableCategories.has(category)).slice(0, 6) : [];
+  const generalPicks: ExplainedRecommendation[] = [];
+  if (blockedInterests.length) {
+    const excluded = new Set([...blockedInterests.map(({ category }) => category), ...interestGroups.map(({ category }) => category)]);
+    for (const product of catalog.filter(allowed).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))) {
+      if (excluded.has(product.category)) continue;
+      generalPicks.push({ product });
+      excluded.add(product.category);
+      if (generalPicks.length === 4) break;
+    }
+  }
 
   return (
     <>
@@ -115,37 +149,52 @@ export default function Recommendations({ signedIn, recent, catalog, fallback, o
             </Link>
           </div>
         </div>
-        {featured && <div className="relative hidden items-center justify-center bg-[radial-gradient(ellipse_at_center,#cce0bd_0%,#a7c3a1_45%,#6c9d81_100%)] p-6 sm:flex">
-          <Link to={`/products/${featured.id}`} aria-label={`See ${featured.name}`}
-            className="group flex w-full max-w-[13rem] flex-col items-center">
-            <span className="relative grid aspect-[4/3] w-full place-items-center">
-              <img key={featured.id} src={featured.image ?? undefined} alt=""
-                onLoad={(event) => { event.currentTarget.dataset.loaded = "true"; }}
-                className="peer absolute inset-0 size-full object-contain opacity-0 drop-shadow-[0_14px_20px_#204c3d4d] data-[loaded=true]:opacity-100 motion-safe:transition-transform motion-safe:group-hover:scale-105" />
-              <Icon name="bag" className="size-20 text-[#254f3f]/45 peer-data-[loaded=true]:invisible" />
-            </span>
-            <span className="mt-2 flex max-w-full items-center gap-1 rounded-full bg-[#f9fbf5] px-3 py-1.5 text-center text-xs font-semibold text-[#20473a]">
-              {featured.name} <Icon name="next" className="size-3 shrink-0" />
-            </span>
-          </Link>
-        </div>}
+        {featured.length > 0 && <FeaturedProductCarousel key={featured.map((product) => product.id).join(",")} products={featured} />}
       </section>
+      {starterCategories.length > 0 && <section aria-labelledby="starter-categories" className="mt-6">
+        <h2 id="starter-categories" className="mb-2 text-base font-semibold text-[#12342b]">Start with a category</h2>
+        <div className="flex flex-wrap gap-2">
+          {starterCategories.map((category) => <Link key={category}
+            to={`/?${new URLSearchParams({ browse: "1", category })}`} onClick={() => onChooseCategory(category)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#d4e0d5] bg-white px-4 text-sm font-medium text-[#255647] hover:border-[#84a695] hover:bg-[#eef4eb]">
+            {category} <Icon name="next" className="size-3.5" />
+          </Link>)}
+        </div>
+      </section>}
       {lastDismissal && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dce6dc] bg-white px-3 text-sm text-[#3f5850]">
         <p role="status">{lastDismissal.name} removed from your picks.</p>
         <button type="button" onClick={() => {
           storeDismissed([...new Set([...readDismissed(dismissalKey), ...dismissed])].filter((id) => id !== lastDismissal.id));
+          if (result) setResult({ ...result,
+            dismissedProductIds: (result.dismissedProductIds ?? []).filter((id) => id !== lastDismissal.id) });
+          if (user) saveRecommendationDismissal(user.id, lastDismissal.id, false);
           setLastDismissal(undefined);
         }} className="min-h-11 px-2 font-semibold text-[#255647] hover:underline">Undo</button>
       </div>}
-      <RecommendationRail products={picks} section="recommended" title="Best products for you" onDismiss={dismiss}
-        description={saved.length > 0 || result?.personalized ? "From the categories you’ve been exploring." : undefined}
-        topPick={saved.length > 0 || result?.personalized}
+      {budgetUpdate > 0 && <p role="status" className="mt-3 text-sm font-medium text-[#255647]">Budget saved.</p>}
+      {user && blockedInterests.map((interest) => <InterestBudgetNotice key={interest.category} interest={interest} accountId={user.id}
+        onSaved={() => setBudgetUpdate((version) => version + 1)} />)}
+      {(picks.length > 0 || blockedInterests.length === 0) && <RecommendationRail items={picks} section="recommended" title="Best products for you" onDismiss={dismiss}
+        description={interestGroups.length ? "Top matches from the categories you’ve been exploring." : undefined}
+        topPick={interestGroups.length > 0}
         empty={result || failed ? "No in-stock picks are available right now." : "Loading picks…"}
         action={<Link to="/?browse=1" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#255647] hover:underline">
             See all products <Icon name="next" className="size-4" />
-          </Link>} />
-      {related.length > 0 && <RecommendationRail products={related} relatedTo={relatedTo} section="home-related" onDismiss={dismiss}
-        title={competitor ? `Comparable ${competitor} phones` : "More like your picks"} />}
+          </Link>} />}
+      {alternatives.length > 0 && <section aria-labelledby="interest-alternatives" className="mt-8">
+        <h2 id="interest-alternatives" className="text-xl font-bold tracking-tight text-[#1b362d] sm:text-2xl">More like your picks</h2>
+        {alternatives.map(({ category, alternatives: items }) =>
+          <RecommendationRail key={category} items={items} section="home-related" title={`More in ${category}`} onDismiss={dismiss}
+            action={<Link to={`/?${new URLSearchParams({ browse: "1", category })}`}
+              className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#255647] hover:underline">
+              Browse category <Icon name="next" className="size-4" />
+            </Link>} />)}
+      </section>}
+      {blockedInterests.length > 0 && <RecommendationRail items={generalPicks} section="general" title="General catalog picks" onDismiss={dismiss}
+        empty="Browse the catalog to see what’s available."
+        action={<Link to="/?browse=1" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#255647] hover:underline">
+          Browse catalog <Icon name="next" className="size-4" />
+        </Link>} />}
     </>
   );
 }

@@ -16,6 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -56,10 +57,16 @@ public class DemoDataSeeder implements CommandLineRunner {
             var key = entry.name().toLowerCase(Locale.ROOT);
             var original = existing.get(key);
             if (original != null) {
-                if (entry.specifications() != null && original.getSpecifications().isEmpty()
+                if (entry.specifications() != null
                     && Objects.equals(original.getImage(), entry.imageUrls().getFirst())
                     && Objects.equals(original.getCategory(), entry.category())) {
-                    original.setSpecifications(entry.specifications());
+                    var merged = new HashMap<>(entry.specifications());
+                    if (entry.rating() != null) {
+                        if (original.getRating() == null) original.setRating(entry.rating());
+                        if (original.getRating().compareTo(entry.rating()) != 0) merged.remove("Rating basis");
+                    }
+                    merged.putAll(original.getSpecifications());
+                    if (!merged.equals(original.getSpecifications())) original.setSpecifications(merged);
                 }
                 continue;
             }

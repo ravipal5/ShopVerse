@@ -128,6 +128,12 @@ public class Product {
     }
 
     public void setRating(BigDecimal rating) {
+        if (this.rating != null && (rating == null || this.rating.compareTo(rating) != 0)
+            && getSpecifications().containsKey("Rating basis")) {
+            var updated = new java.util.HashMap<>(getSpecifications());
+            updated.remove("Rating basis");
+            setSpecifications(updated);
+        }
         this.rating = rating;
     }
 

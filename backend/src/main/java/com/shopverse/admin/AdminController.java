@@ -214,6 +214,7 @@ public class AdminController {
         jdbc.update("delete from cart_units where user_id = ?", id);
         jdbc.update("delete from wishlist_entries where user_id = ?", id);
         jdbc.update("delete from product_interactions where user_id = ?", id);
+        jdbc.update("delete from shopping_preferences where user_id = ?", id);
         user.deleteAccount(passwords.encode(UUID.randomUUID().toString()));
         presence.endAccount(id);
     }

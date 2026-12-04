@@ -37,7 +37,7 @@ function ChatInvoice({ invoice }: { invoice: NonNullable<Turn["invoice"]> }) {
 }
 
 export default function ProductFinder({ signedIn, open, onClose, onMatches, searchResults }: {
-  signedIn: boolean; open: boolean; onClose: () => void; onMatches: (products: Product[]) => void;
+  signedIn: boolean; open: boolean; onClose: () => void; onMatches: (products: Product[], request?: ShoppingRequest) => void;
   searchResults: RefObject<{ search: string; products: Product[] } | undefined>;
 }) {
   const [message, setMessage] = useState("");
@@ -511,7 +511,7 @@ export default function ProductFinder({ signedIn, open, onClose, onMatches, sear
       }
       if (controller.signal.aborted) return;
       setTurns((previous) => previous.map((entry) => entry === turn ? { ...entry, request, results } : entry));
-      onMatches(results.map(({ product }) => product));
+      onMatches(results.map(({ product }) => product), request);
     } catch {
       if (!controller.signal.aborted) setTurns((previous) => previous.map((entry) => entry === turn ? { ...entry, failed: true } : entry));
     } finally {
