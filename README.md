@@ -120,6 +120,7 @@ Run `node frontend/scripts/evaluate-homepage.mjs` from the repository root with 
 
 - Run `npm.cmd run lint`, `npm.cmd test`, and `npm.cmd run build` from `frontend`. The frontend tests use a simulated browser and mock API calls, so they can run without the backend or PostgreSQL.
 - The Chromium cart-to-order test runs in the backend CI job using the packaged API and a seeded test database. To run it locally, start the API with a dedicated test database and the `catalog-seed` profile, leave port 5173 free, then run `npx.cmd playwright install chromium` and `npm.cmd run test:e2e` from `frontend`. The test creates a shopper and places a cash-on-delivery order in that database.
+- CI runs `npm audit --audit-level=moderate` against the frontend lockfile and scans the resolved Maven dependency inventory, including test dependencies, with OSV-Scanner. [Dependabot](.github/dependabot.yml) checks npm, Maven, and GitHub Actions for updates weekly.
 - Run `.\mvnw.cmd test` from `backend` with PostgreSQL running and the database environment set.
 - Search for **iPhone 13 Pro** in a fresh dev database. Select **128 GB** and **512 GB**, then turn on **In stock only**. The 128 GB listing starts with two units. The 512 GB listing starts out of stock.
 
