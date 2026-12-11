@@ -35,8 +35,7 @@ test("a shopper places a cash-on-delivery order from the cart", async ({ page })
   await page.goto(`/products/${productId}`);
   await expect(page.getByRole("heading", { name: productName, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add to cart", exact: true }).click();
-  await page.getByRole("navigation", { name: "Shop navigation" })
-    .getByRole("link", { name: "Cart (1)", exact: true }).click();
+  await page.getByRole("link", { name: "Go to cart", exact: true }).click();
 
   await expect(page.getByRole("link", { name: productName, exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Proceed to Checkout" }).click();
