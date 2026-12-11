@@ -19,7 +19,7 @@ jobs:
   backend:
     name: Backend tests and package
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
@@ -75,6 +75,27 @@ jobs:
           done
           cat target/startup.log
           exit 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install browser test dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run cart-to-order browser test
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Upload browser test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: shopverse-browser-test-diagnostics
+          path: frontend/test-results/
+          if-no-files-found: ignore
       - name: Upload backend JAR
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

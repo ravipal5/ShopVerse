@@ -119,6 +119,7 @@ For a hosted storefront build, set the public API URL in the repository variable
 Run `node frontend/scripts/evaluate-homepage.mjs` from the repository root with the seeded storefront running. The script uses Playwright with Chromium and scores the first five cards actually rendered in each placement against fixed example judgments. Make Playwright available to Node or set `SHOPVERSE_PLAYWRIGHT` to your local Playwright module path. The browser evaluation keeps its synthetic sessions out of the activity report.
 
 - Run `npm.cmd run lint`, `npm.cmd test`, and `npm.cmd run build` from `frontend`. The frontend tests use a simulated browser and mock API calls, so they can run without the backend or PostgreSQL.
+- The Chromium cart-to-order test runs in the backend CI job using the packaged API and a seeded test database. To run it locally, start the API with a dedicated test database and the `catalog-seed` profile, leave port 5173 free, then run `npx.cmd playwright install chromium` and `npm.cmd run test:e2e` from `frontend`. The test creates a shopper and places a cash-on-delivery order in that database.
 - Run `.\mvnw.cmd test` from `backend` with PostgreSQL running and the database environment set.
 - Search for **iPhone 13 Pro** in a fresh dev database. Select **128 GB** and **512 GB**, then turn on **In stock only**. The 128 GB listing starts with two units. The 512 GB listing starts out of stock.
 
