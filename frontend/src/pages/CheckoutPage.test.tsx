@@ -19,8 +19,13 @@ const defaultAddress: SavedAddress = {
   city: "Mumbai", pincode: "400001", phone: "9876543210", state: "Maharashtra",
 };
 
-function openCheckout(price: number) {
+function openCheckout(price: number, failFirstLoad = false) {
+  const failedPaths = new Set<string>();
   mocks.getOrderData.mockImplementation(async (path: string) => {
+    if (failFirstLoad && !failedPaths.has(path)) {
+      failedPaths.add(path);
+      throw new TypeError("Failed to fetch");
+    }
     if (path === "/saved-addresses") return [
       { ...defaultAddress, id: 1, defaultAddress: false, name: "Work recipient", phone: "9123456780" },
       defaultAddress,
@@ -111,4 +116,35 @@ it("formats card expiry and immediately flags an invalid month", async () => {
   expect(field.value).toBe("12/99");
   expect(screen.queryByText("Incorrect month. Enter 01–12.")).toBeNull();
   expect(field.checkValidity()).toBe(true);
+});
+
+it("retries saved addresses and payment options after load failures", async () => {
+  openCheckout(30_001, true);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Retry saved addresses" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Retry payment options" }));
+  expect((await screen.findByRole<HTMLInputElement>("radio", { name: /home recipient/i })).checked).toBe(true);
+  expect(await screen.findByRole("radio", { name: "UPI (demo)" })).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("reuses the same order request ID when retrying after a lost response", async () => {
+  const fetchMock = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ token: "first-token" }))
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValueOnce(Response.json({ token: "retry-token" }))
+    .mockResolvedValueOnce(Response.json({ id: 42 }, { status: 201 }));
+  vi.stubGlobal("fetch", fetchMock);
+  openCheckout(1_000);
+
+  await screen.findByRole("radio", { name: /home recipient/i });
+  fireEvent.click(screen.getByRole("button", { name: "Place Order" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("We couldn’t confirm your order");
+  fireEvent.click(screen.getByRole("button", { name: "Retry order" }));
+
+  expect(await screen.findByRole("heading", { name: "Order 42" })).toBeTruthy();
+  const firstBody = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+  const retryBody = JSON.parse(String(fetchMock.mock.calls[3][1]?.body));
+  expect(firstBody.requestId).toEqual(expect.any(String));
+  expect(retryBody).toEqual(firstBody);
 });

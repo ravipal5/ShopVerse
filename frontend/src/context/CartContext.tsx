@@ -77,6 +77,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [guest, setGuest] = useState(() => readGuest() ?? emptyGuest);
   const [account, setAccount] = useState<AccountCart>();
   const [problem, setProblem] = useState<{ accountId: number; message: string }>();
+  const [retryingCart, setRetryingCart] = useState(false);
+  const [guestSaveFailed, setGuestSaveFailed] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const guestRef = useRef(guest);
   const storageWritable = useRef(true);
@@ -90,6 +92,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(cartKey, JSON.stringify(next));
       } catch {
         storageWritable.current = false;
+        setGuestSaveFailed(true);
       }
     }
     setGuest(next);
@@ -136,18 +139,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [acceptCart, changeCart, updateGuest]);
 
-  const enqueue = useCallback((session: Session, task: () => Promise<boolean>): Promise<boolean> => {
+  const enqueue = useCallback((session: Session, task: () => Promise<boolean>, failureMessage: string): Promise<boolean> => {
     const result = session.tail.then(async () => {
       if (session.controller.signal.aborted) return false;
       try {
         const ok = await task();
         if (session.controller.signal.aborted) return false;
-        setProblem(undefined);
+        if (ok) setProblem(undefined);
         return ok;
       } catch (cause) {
         if (!session.controller.signal.aborted) setProblem({
           accountId: session.userId,
-          message: cause instanceof Error ? cause.message : "Unable to update the saved cart. Please try again.",
+          message: cause instanceof Error && !(cause instanceof TypeError)
+            ? `${failureMessage} ${cause.message}` : failureMessage,
         });
         return false;
       }
@@ -156,11 +160,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return result;
   }, []);
 
+  const refreshSession = useCallback((session: Session) =>
+    enqueue(session, async () => { await syncAccount(session); return true; },
+      "Could not sync your saved cart. Retry to load your latest items."), [enqueue, syncAccount]);
+
   useEffect(() => {
     if (userId == null) return;
     const session: Session = { userId, controller: new AbortController(), tail: Promise.resolve() };
     sessionRef.current = session;
-    const sync = () => void enqueue(session, async () => { await syncAccount(session); return true; });
+    const sync = () => void refreshSession(session);
     sync();
     window.addEventListener("focus", sync);
     const timer = window.setInterval(() => {
@@ -172,7 +180,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", sync);
       window.clearInterval(timer);
     };
-  }, [enqueue, syncAccount, userId]);
+  }, [refreshSession, userId]);
 
   useEffect(() => {
     function syncGuest(event: StorageEvent) {
@@ -185,8 +193,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const refreshCart = useCallback(() => {
     const session = sessionRef.current;
     if (!session) return Promise.resolve(false);
-    return enqueue(session, async () => { await syncAccount(session); return true; });
-  }, [enqueue, syncAccount]);
+    return refreshSession(session);
+  }, [refreshSession]);
+
+  async function retryCartSync() {
+    setRetryingCart(true);
+    try {
+      await refreshCart();
+    } finally {
+      setRetryingCart(false);
+    }
+  }
+
+  function retryGuestSave() {
+    try {
+      localStorage.setItem(cartKey, JSON.stringify(guestRef.current));
+      storageWritable.current = true;
+      setGuestSaveFailed(false);
+    } catch {
+      setGuestSaveFailed(true);
+    }
+  }
 
   async function flushCart() {
     const session = sessionRef.current;
@@ -205,7 +232,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!session.cart) await syncAccount(session);
       if (session.controller.signal.aborted || !session.cart) return false;
       return operation(session);
-    });
+    }, "Could not apply the cart change. Reload your cart to check its current items.");
   }
 
   async function addToCart(product: Product) {
@@ -301,7 +328,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }}>
       {error && (
         <p role="alert" className="bg-amber-50 px-4 py-2 text-center text-sm text-amber-950">
-          {error} <button type="button" onClick={() => void refreshCart()} className="font-semibold underline">Reload cart</button>
+          {error} <button type="button" onClick={() => void retryCartSync()} disabled={retryingCart}
+            className="font-semibold underline disabled:opacity-60">{retryingCart ? "Reloading cart…" : "Reload cart"}</button>
+        </p>
+      )}
+      {guestSaveFailed && (
+        <p role="alert" className="bg-amber-50 px-4 py-2 text-center text-sm text-amber-950">
+          Could not save your guest cart on this device. Keep this page open while you retry.{" "}
+          <button type="button" onClick={retryGuestSave} className="font-semibold underline">Retry saving cart</button>
         </p>
       )}
       {children}

@@ -32,12 +32,17 @@ function CheckoutPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<number>();
   const [postalRequest, setPostalRequest] = useState<{ pin: string }>();
   const [postalMessage, setPostalMessage] = useState("");
+  const [postalFailed, setPostalFailed] = useState(false);
+  const [addressLoadFailed, setAddressLoadFailed] = useState(false);
+  const [addressLoadAttempt, setAddressLoadAttempt] = useState(0);
   const [addressError, setAddressError] = useState("");
   const [addressNotice, setAddressNotice] = useState("");
   const [pendingDefaultId, setPendingDefaultId] = useState<number>();
   const [addressFormHidden, setAddressFormHidden] = useState(false);
   const [simulationEnabled, setSimulationEnabled] = useState(false);
   const [razorpayTestEnabled, setRazorpayTestEnabled] = useState(false);
+  const [paymentLoadError, setPaymentLoadError] = useState("");
+  const [paymentLoadAttempt, setPaymentLoadAttempt] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH_ON_DELIVERY");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -49,6 +54,7 @@ function CheckoutPage() {
 
   const requestPostalLookup = useCallback((pin: string) => {
     const valid = /^[0-9]{6}$/.test(pin);
+    setPostalFailed(false);
     setPostalRequest(valid ? { pin } : undefined);
     setPostalMessage(valid ? "Looking up city and state…" : "");
   }, []);
@@ -77,10 +83,16 @@ function CheckoutPage() {
         if (initialAddress && !deliveryEdited.current) fillAddress(initialAddress);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setAddressError("Saved addresses could not be loaded. You can enter one below.");
+        if (!controller.signal.aborted) setAddressLoadFailed(true);
       });
+    return () => controller.abort();
+  }, [addressLoadAttempt, fillAddress]);
+
+  useEffect(() => {
+    const controller = new AbortController();
     getOrderData<{ simulationEnabled: boolean; razorpayTestEnabled: boolean }>("/payment-options", controller.signal)
       .then((options) => {
+        if (controller.signal.aborted) return;
         setSimulationEnabled(options.simulationEnabled);
         setRazorpayTestEnabled(options.razorpayTestEnabled);
         if (options.razorpayTestEnabled) {
@@ -89,12 +101,16 @@ function CheckoutPage() {
               if (!controller.signal.aborted && !paymentChanged.current && profile.preferredPaymentMethod === "RAZORPAY_TEST") {
                 setPaymentMethod("RAZORPAY_TEST");
               }
+            }).catch(() => {
+              if (!controller.signal.aborted) setPaymentLoadError("Could not load your preferred payment method. You can choose one below.");
             });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setPaymentLoadError("Could not load online payment options. Retry to check which methods are available.");
+      });
     return () => controller.abort();
-  }, [fillAddress]);
+  }, [paymentLoadAttempt]);
 
   useEffect(() => {
     if (!postalRequest) return;
@@ -109,7 +125,10 @@ function CheckoutPage() {
       setState((current) => current || location.state);
       setPostalMessage("City and state suggested from postal records. Edit them if needed.");
     }).catch(() => {
-      if (!controller.signal.aborted) setPostalMessage("PIN lookup is unavailable. Enter your city and state.");
+      if (!controller.signal.aborted) {
+        setPostalMessage("PIN lookup is unavailable. Enter your city and state, or retry the lookup.");
+        setPostalFailed(true);
+      }
     });
     return () => controller.abort();
   }, [postalRequest]);
@@ -206,7 +225,7 @@ function CheckoutPage() {
         attempt.current = { payload: serialized, id: crypto.randomUUID() };
       }
 
-      const baseUrl = import.meta.env.VITE_API_BASE_URL;
+      const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
       const csrf = await fetch(`${baseUrl}/api/auth/csrf`, { credentials: "include" });
       if (!csrf.ok) throw new Error("Unable to initialize checkout. Please retry.");
       const { token } = await csrf.json();
@@ -233,7 +252,9 @@ function CheckoutPage() {
       await refreshCart();
       navigate(`/orders/${receipt.id}`, { replace: true });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to place the order. Please retry.");
+      setError(cause instanceof TypeError
+        ? "We couldn’t confirm your order. Check your connection and choose Retry order to check the same submission."
+        : cause instanceof Error ? cause.message : "Unable to place the order. Please retry.");
     } finally {
       setIsSubmitting(false);
     }
@@ -294,6 +315,13 @@ function CheckoutPage() {
                   && field.type !== "radio" && field.type !== "checkbox")) setSelectedAddressId(undefined);
             }}>
               {addressError && <p role="alert" className="text-sm text-red-700">{addressError}</p>}
+              {addressLoadFailed && <p role="alert" className="text-sm text-red-700">
+                Could not load your saved addresses. You can enter an address below.{" "}
+                <button type="button" className="font-semibold underline" onClick={() => {
+                  setAddressLoadFailed(false);
+                  setAddressLoadAttempt((attempt) => attempt + 1);
+                }}>Retry saved addresses</button>
+              </p>}
               {addressNotice && <p role="status" className="text-sm text-emerald-800">{addressNotice}</p>}
               {savedAddresses.length > 0 && (
                 <fieldset className="space-y-2">
@@ -381,7 +409,11 @@ function CheckoutPage() {
                     placeholder="6-digit PIN code"
                   />
                 </div>
-                {postalMessage && <p role="status" className="text-sm text-slate-600">{postalMessage}</p>}
+                {postalMessage && <p role="status" className="text-sm text-slate-600">
+                  {postalMessage}{" "}
+                  {postalFailed && <button type="button" className="font-semibold underline"
+                    onClick={() => requestPostalLookup(pincode)}>Retry PIN lookup</button>}
+                </p>}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label htmlFor="city" className="mb-1 block font-medium">
@@ -423,6 +455,13 @@ function CheckoutPage() {
               2. Payment Method
             </h2>
 
+            {paymentLoadError && <p role="alert" className="mb-3 text-sm text-red-700">
+              {paymentLoadError}{" "}
+              <button type="button" className="font-semibold underline" onClick={() => {
+                setPaymentLoadError("");
+                setPaymentLoadAttempt((attempt) => attempt + 1);
+              }}>Retry payment options</button>
+            </p>}
             <fieldset className="space-y-3">
                 <label className={`flex items-center gap-2 ${cashOnDeliveryAvailable ? "" : "text-slate-400"}`}>
                   <input type="radio" name="paymentMethod" disabled={!cashOnDeliveryAvailable}
@@ -432,7 +471,7 @@ function CheckoutPage() {
                 </label>
                 {!cashOnDeliveryAvailable && <p className="text-sm text-slate-600">
                   Cash on delivery is available for orders up to ₹30,000.
-                  {!simulationEnabled && !razorpayTestEnabled && " Online payment is unavailable right now."}
+                  {!simulationEnabled && !razorpayTestEnabled && !paymentLoadError && " Online payment is unavailable right now."}
                 </p>}
                 {razorpayTestEnabled && <label className="flex items-center gap-2">
                   <input type="radio" name="paymentMethod" checked={selectedPayment === "RAZORPAY_TEST"}
@@ -489,7 +528,7 @@ function CheckoutPage() {
             disabled={isSubmitting || !selectedPayment || !deliveryAvailable}
             className="mt-6 w-full rounded-lg bg-blue-900 px-4 py-3 font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
           >
-            {isSubmitting ? "Placing order..." : !selectedPayment ? "Select a payment method"
+            {isSubmitting ? "Placing order..." : !selectedPayment ? "Select a payment method" : error ? "Retry order"
               : selectedPayment === "QR_SIMULATION" ? "Generate payment QR"
                 : isSimulatedPayment(selectedPayment) ? "Simulate payment and place order"
                 : selectedPayment === "RAZORPAY_TEST" ? "Continue to test payment" : "Place Order"}
