@@ -12,6 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@sentry/react": "^11.26.0",
     "@tailwindcss/vite": "^4.3.3",
     "jspdf": "^4.2.1",
     "qrcode": "^1.5.4",

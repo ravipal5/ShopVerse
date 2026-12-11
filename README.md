@@ -108,6 +108,12 @@ Then start the backend from that terminal. Gemini receives eligible product ques
 
 ## CI and releases
 
+### Production error tracking
+
+Create separate React and Spring Boot projects in Sentry to see storefront and API failures in their Issues views. Set `VITE_SENTRY_DSN` as a GitHub Actions repository variable for a production storefront build, and set `SHOPVERSE_SENTRY_DSN` in the backend deployment environment. The browser DSN is embedded in the storefront build, so rebuild it after changing the variable. The backend reads its DSN at startup. Both integrations stay inactive without a DSN.
+
+Optionally set `VITE_SENTRY_ENVIRONMENT` and `SHOPVERSE_SENTRY_ENVIRONMENT` to distinguish staging from production. The integrations strip request data, user fields, breadcrumbs, and raw exception messages before sending error events. Checkout and cart reporting use operation labels. Tracing and session replay are disabled.
+
 The [GitHub Actions workflow](.github/workflows/shopverse.yml) runs for pull requests into `main`, pushes to `main`, version tags, and manual runs. The backend job runs the Maven tests against an isolated PostgreSQL 17 service, packages the Java 21 application, and checks that the packaged API starts. The frontend job installs from the npm lockfile, runs ESLint and the cart and checkout tests, and builds the storefront.
 
 After a successful push to `main`, the backend JAR and frontend archive are available under the workflow run’s **Artifacts**. Pushing a version tag such as `v1.0.0` runs the same checks and publishes the two packages and `SHA256SUMS` to GitHub Releases.

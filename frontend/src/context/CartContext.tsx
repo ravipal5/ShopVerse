@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { maxProductQuantity, type Product } from "../services/productService";
 import { getAccountData, getOrderData, updateAccountData, type OrderSummary } from "../services/orderService";
 import { useAuth } from "./AuthContext";
+import { reportRequestFailure } from "../services/errorTracking";
 
 export interface CartItem {
   product: Product;
@@ -139,7 +140,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [acceptCart, changeCart, updateGuest]);
 
-  const enqueue = useCallback((session: Session, task: () => Promise<boolean>, failureMessage: string): Promise<boolean> => {
+  const enqueue = useCallback((session: Session, task: () => Promise<boolean>,
+    operation: "cart-sync" | "cart-update", failureMessage: string): Promise<boolean> => {
     const result = session.tail.then(async () => {
       if (session.controller.signal.aborted) return false;
       try {
@@ -148,11 +150,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (ok) setProblem(undefined);
         return ok;
       } catch (cause) {
-        if (!session.controller.signal.aborted) setProblem({
-          accountId: session.userId,
-          message: cause instanceof Error && !(cause instanceof TypeError)
-            ? `${failureMessage} ${cause.message}` : failureMessage,
-        });
+        if (!session.controller.signal.aborted) {
+          if (cause instanceof TypeError) reportRequestFailure(operation);
+          setProblem({
+            accountId: session.userId,
+            message: cause instanceof Error && !(cause instanceof TypeError)
+              ? `${failureMessage} ${cause.message}` : failureMessage,
+          });
+        }
         return false;
       }
     });
@@ -161,7 +166,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshSession = useCallback((session: Session) =>
-    enqueue(session, async () => { await syncAccount(session); return true; },
+    enqueue(session, async () => { await syncAccount(session); return true; }, "cart-sync",
       "Could not sync your saved cart. Retry to load your latest items."), [enqueue, syncAccount]);
 
   useEffect(() => {
@@ -232,7 +237,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!session.cart) await syncAccount(session);
       if (session.controller.signal.aborted || !session.cart) return false;
       return operation(session);
-    }, "Could not apply the cart change. Reload your cart to check its current items.");
+    }, "cart-update", "Could not apply the cart change. Reload your cart to check its current items.");
   }
 
   async function addToCart(product: Product) {

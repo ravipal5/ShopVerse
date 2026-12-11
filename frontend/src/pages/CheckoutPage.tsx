@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { getAccountData, getOrderData, isSimulatedPayment, paymentMethodLabels, updateAccountData,
   type PaymentMethod, type SavedAddress } from "../services/orderService";
 import { lookupPostalLocation } from "../services/postalLookup";
+import { reportRequestFailure } from "../services/errorTracking";
 import PaymentDemoFields, { type DemoCardHandle } from "../components/PaymentDemoFields";
 
 const cashOnDeliveryLimitInPaise = 3_000_000;
@@ -227,6 +228,7 @@ function CheckoutPage() {
 
       const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
       const csrf = await fetch(`${baseUrl}/api/auth/csrf`, { credentials: "include" });
+      if (csrf.status >= 500) reportRequestFailure("checkout", csrf.status);
       if (!csrf.ok) throw new Error("Unable to initialize checkout. Please retry.");
       const { token } = await csrf.json();
       const response = await fetch(`${baseUrl}/api/orders`, {
@@ -235,6 +237,7 @@ function CheckoutPage() {
         headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": token },
         body: JSON.stringify({ ...payload, requestId: attempt.current.id }),
       });
+      if (response.status >= 500) reportRequestFailure("checkout", response.status);
       if (response.status === 409) {
         const problem = await response.json().catch(() => null);
         throw new Error(problem?.detail ?? "Stock is unavailable or has changed. Check the quantities in your cart.");
@@ -252,6 +255,7 @@ function CheckoutPage() {
       await refreshCart();
       navigate(`/orders/${receipt.id}`, { replace: true });
     } catch (cause) {
+      if (cause instanceof TypeError) reportRequestFailure("checkout");
       setError(cause instanceof TypeError
         ? "We couldn’t confirm your order. Check your connection and choose Retry order to check the same submission."
         : cause instanceof Error ? cause.message : "Unable to place the order. Please retry.");
