@@ -30,7 +30,7 @@ Administrators can view activity and catalog metrics, add and edit products and 
 
 ## Local setup
 
-**Requirements** — Java 21, Node.js 22.12 or newer, npm, and Docker with Compose. These commands use PowerShell on Windows.
+**Requirements** — Java 21, Node.js 24, npm, and Docker with Compose. These commands use PowerShell on Windows.
 
 ### 1. Start PostgreSQL
 
@@ -108,7 +108,7 @@ Then start the backend from that terminal. Gemini receives eligible product ques
 
 ## CI and releases
 
-The [GitHub Actions workflow](.github/workflows/shopverse.yml) runs for pull requests into `main`, pushes to `main`, version tags, and manual runs. The backend job runs the Maven tests against an isolated PostgreSQL 17 service, packages the Java 21 application, and checks that the packaged API starts. The frontend job installs from the npm lockfile, runs ESLint, and builds the storefront.
+The [GitHub Actions workflow](.github/workflows/shopverse.yml) runs for pull requests into `main`, pushes to `main`, version tags, and manual runs. The backend job runs the Maven tests against an isolated PostgreSQL 17 service, packages the Java 21 application, and checks that the packaged API starts. The frontend job installs from the npm lockfile, runs ESLint and the cart and checkout tests, and builds the storefront.
 
 After a successful push to `main`, the backend JAR and frontend archive are available under the workflow run’s **Artifacts**. Pushing a version tag such as `v1.0.0` runs the same checks and publishes the two packages and `SHA256SUMS` to GitHub Releases.
 
@@ -118,7 +118,7 @@ For a hosted storefront build, set the public API URL in the repository variable
 
 Run `node frontend/scripts/evaluate-homepage.mjs` from the repository root with the seeded storefront running. The script uses Playwright with Chromium and scores the first five cards actually rendered in each placement against fixed example judgments. Make Playwright available to Node or set `SHOPVERSE_PLAYWRIGHT` to your local Playwright module path. The browser evaluation keeps its synthetic sessions out of the activity report.
 
-- Run `npm.cmd run lint` and `npm.cmd run build` from `frontend`.
+- Run `npm.cmd run lint`, `npm.cmd test`, and `npm.cmd run build` from `frontend`. The frontend tests use a simulated browser and mock API calls, so they can run without the backend or PostgreSQL.
 - Run `.\mvnw.cmd test` from `backend` with PostgreSQL running and the database environment set.
 - Search for **iPhone 13 Pro** in a fresh dev database. Select **128 GB** and **512 GB**, then turn on **In stock only**. The 128 GB listing starts with two units. The 512 GB listing starts out of stock.
 
