@@ -106,6 +106,14 @@ Then start the backend from that terminal. Gemini receives eligible product ques
 - Orders deduct stock. Pending online payments hold inventory, and eligible cancellations or expirations restore it.
 - Order details include an invoice number, in-page PDF preview, and a download action. The PDF reflects the charges recorded by ShopVerse.
 
+## CI and releases
+
+The [GitHub Actions workflow](.github/workflows/shopverse.yml) runs for pull requests into `main`, pushes to `main`, version tags, and manual runs. The backend job runs the Maven tests against an isolated PostgreSQL 17 service, packages the Java 21 application, and checks that the packaged API starts. The frontend job installs from the npm lockfile, runs ESLint, and builds the storefront.
+
+After a successful push to `main`, the backend JAR and frontend archive are available under the workflow run’s **Artifacts**. Pushing a version tag such as `v1.0.0` runs the same checks and publishes the two packages and `SHA256SUMS` to GitHub Releases.
+
+For a hosted storefront build, set the public API URL in the repository variable `VITE_API_BASE_URL` before running the workflow. It defaults to `http://localhost:8080` for local use. The workflow delivers release packages. A hosting environment, routing for the storefront and API, and deployment credentials are configured separately.
+
 ## Verification
 
 Run `node frontend/scripts/evaluate-homepage.mjs` from the repository root with the seeded storefront running. The script uses Playwright with Chromium and scores the first five cards actually rendered in each placement against fixed example judgments. Make Playwright available to Node or set `SHOPVERSE_PLAYWRIGHT` to your local Playwright module path. The browser evaluation keeps its synthetic sessions out of the activity report.
