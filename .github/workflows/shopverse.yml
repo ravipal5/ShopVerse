@@ -54,6 +54,12 @@ jobs:
           cache: maven
       - name: Check Java formatting
         run: bash ./mvnw --batch-mode --no-transfer-progress spotless:check
+      - name: Check Maven dependency snapshot
+        run: |
+          bash ./mvnw --batch-mode --no-transfer-progress \
+            org.apache.maven.plugins:maven-dependency-plugin:3.10.0:tree \
+            -DoutputFile=target/maven-dependencies.txt
+          diff -u --strip-trailing-cr maven-dependencies.txt target/maven-dependencies.txt
       - name: Run tests and build the application JAR
         run: bash ./mvnw --batch-mode --no-transfer-progress verify
       - name: Generate Maven dependency inventory

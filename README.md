@@ -136,6 +136,11 @@ Run `node frontend/scripts/evaluate-homepage.mjs` from the repository root with 
 - CI checks changed frontend source and configuration files with Prettier and changed Java files with Spotless. Both checks use the same fixed adoption baseline to avoid a repository-wide reformat. From `frontend`, run `npm.cmd run format:check` or `npm.cmd run format`. From `backend`, run `.\mvnw.cmd spotless:check` or `.\mvnw.cmd spotless:apply`. The baseline commit must be available in your Git checkout.
 - The Chromium cart-to-order test runs in the backend CI job using the packaged API and a seeded test database. To run it locally, start the API with a dedicated test database and the `catalog-seed` profile, leave port 5173 free, then run `npx.cmd playwright install chromium` and `npm.cmd run test:e2e` from `frontend`. The test creates a shopper and places a cash-on-delivery order in that database.
 - CI runs `npm audit --audit-level=moderate` against the frontend lockfile and scans the resolved Maven dependency inventory, including test dependencies, with OSV-Scanner. [Dependabot](.github/dependabot.yml) checks npm, Maven, and GitHub Actions for updates weekly.
+- Review backend dependency changes in the versioned [Maven dependency tree](backend/maven-dependencies.txt). It records direct and transitive dependencies and their scopes, including test dependencies. After a Maven dependency change, regenerate it from `backend` and include the diff in the same pull request. CI compares the snapshot with a freshly resolved tree. Maven continues to resolve dependencies from the POM.
+
+  ```powershell
+  .\mvnw.cmd --batch-mode --no-transfer-progress org.apache.maven.plugins:maven-dependency-plugin:3.10.0:tree "-DoutputFile=maven-dependencies.txt"
+  ```
 - Run `.\mvnw.cmd test` from `backend` with PostgreSQL running and the database environment set.
 - Search for **iPhone 13 Pro** in a fresh dev database. Select **128 GB** and **512 GB**, then turn on **In stock only**. The 128 GB listing starts with two units. The 512 GB listing starts out of stock.
 
