@@ -116,6 +116,14 @@ Optionally set `VITE_SENTRY_ENVIRONMENT` and `SHOPVERSE_SENTRY_ENVIRONMENT` to d
 
 The [GitHub Actions workflow](.github/workflows/shopverse.yml) runs for pull requests into `main`, pushes to `main`, version tags, and manual runs. The backend job runs the Maven tests against an isolated PostgreSQL 17 service, packages the Java 21 application, and checks that the packaged API starts. The frontend job installs from the npm lockfile, runs ESLint and the cart and checkout tests, and builds the storefront.
 
+### Manual pull request merges
+
+1. Push your changes to a feature branch and open a pull request targeting `main`.
+2. In the pull request's checks, confirm **Frontend lint and build** and **Backend tests and package** both succeeded for the latest commit. Check again after every new push.
+3. Mark the pull request ready if it is a draft, complete its [merge checklist](.github/pull_request_template.md), and merge manually in GitHub.
+
+ShopVerse uses this checklist as a manual convention. Keep changes on feature branches until both checks pass and use the pull request to merge them into `main`.
+
 After a successful push to `main`, the backend JAR and frontend archive are available under the workflow run’s **Artifacts**. Pushing a version tag such as `v1.0.0` runs the same checks and publishes the two packages and `SHA256SUMS` to GitHub Releases.
 
 For a hosted storefront build, set the public API URL in the repository variable `VITE_API_BASE_URL` before running the workflow. It defaults to `http://localhost:8080` for local use. The workflow delivers release packages. A hosting environment, routing for the storefront and API, and deployment credentials are configured separately.
