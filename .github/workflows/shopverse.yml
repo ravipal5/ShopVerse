@@ -46,11 +46,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Check Java formatting
+        run: bash ./mvnw --batch-mode --no-transfer-progress spotless:check
       - name: Run tests and build the application JAR
         run: bash ./mvnw --batch-mode --no-transfer-progress verify
       - name: Generate Maven dependency inventory
@@ -136,6 +139,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
@@ -145,6 +149,8 @@ jobs:
       - name: Audit npm dependencies
         run: npm audit --audit-level=moderate
       - run: npm run lint
+      - name: Check frontend formatting
+        run: npm run format:check
       - run: npm test
       - name: Build storefront
         env:
