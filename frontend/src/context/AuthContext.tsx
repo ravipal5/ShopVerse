@@ -1,18 +1,12 @@
-
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 export interface AuthUser {
   id: number;
   fullName: string;
   email: string;
   admin: boolean;
+  mobile?: string | null;
+  mobileVerified?: boolean;
 }
 
 interface AuthContextType {
@@ -51,8 +45,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               fullName: data.fullName,
               email: data.email,
               admin: data.admin === true,
+              mobile: data.mobile ?? null,
+              mobileVerified: data.mobileVerified === true,
             }
-          : null
+          : null,
       );
     } catch (error) {
       console.error("Unable to check the login session:", error);
@@ -86,8 +82,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   fullName: data.fullName,
                   email: data.email,
                   admin: data.admin === true,
+                  mobile: data.mobile ?? null,
+                  mobileVerified: data.mobileVerified === true,
                 }
-              : null
+              : null,
           );
         }
       } catch (error) {
@@ -112,8 +110,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
     function heartbeat() {
       if (document.visibilityState !== "visible") return;
-      void fetch(`${API_BASE_URL}/api/auth/me`, { credentials: "include", cache: "no-store", signal: controller.signal })
-        .catch(() => {});
+      void fetch(`${API_BASE_URL}/api/auth/me`, {
+        credentials: "include",
+        cache: "no-store",
+        signal: controller.signal,
+      }).catch(() => {});
     }
     const timer = window.setInterval(heartbeat, 45_000);
     document.addEventListener("visibilitychange", heartbeat);

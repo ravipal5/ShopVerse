@@ -2,7 +2,6 @@ package com.shopverse.user.service;
 
 import com.shopverse.user.entity.User;
 import com.shopverse.user.repository.UserRepository;
-
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -18,13 +17,12 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     @Override
-    public UserDetails loadUserByUsername(String email)
-            throws UsernameNotFoundException {
+    public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
 
-        User user = userRepository.findByEmailIgnoreCase(email.trim())
-                .orElseThrow(() -> new UsernameNotFoundException(
-                        "User not found"
-                ));
+        User user = (identifier.startsWith("+91")
+                        ? userRepository.findByMobile(identifier)
+                        : userRepository.findByEmailIgnoreCase(identifier.trim()))
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
         return new AccountPrincipal(user);
     }
