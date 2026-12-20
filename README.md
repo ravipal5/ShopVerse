@@ -144,6 +144,20 @@ Run `node frontend/scripts/evaluate-homepage.mjs` from the repository root with 
 - Run `.\mvnw.cmd test` from `backend` with PostgreSQL running and the database environment set.
 - Search for **iPhone 13 Pro** in a fresh dev database. Select **128 GB** and **512 GB**, then turn on **In stock only**. The 128 GB listing starts with two units. The 512 GB listing starts out of stock.
 
+## Recommendation evaluation
+
+The backend benchmark uses 24 fixed shopper scenarios and graded relevance judgments on the seeded catalog. It compares the earlier ranking with the preference-aware ranking at five results. The test runs in CI.
+
+| Scenario | Cases | Baseline Hit Rate@5 | Updated Hit Rate@5 | Baseline NDCG@5 | Updated NDCG@5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Guests | 6 | 0.333 | 0.333 | 0.128 | 0.167 |
+| New accounts | 6 | 0.333 | 0.333 | 0.128 | 0.167 |
+| Multiple interests | 6 | 0.833 | 1.000 | 0.392 | 0.916 |
+| Changing preferences | 6 | 1.000 | 1.000 | 0.659 | 0.944 |
+| Overall | 24 | 0.625 | 0.667 | 0.327 | 0.548 |
+
+Reproduce the benchmark with `.\mvnw.cmd -Dtest=HomepageRankingBenchmarkTest test` from `backend`. The browser evaluation described above measures rendered recommendation cards separately. The fixed judgments and synthetic histories support reproducible comparisons. Measuring results for real shoppers requires independently collected relevance judgments and consented interaction data.
+
 ## Technology
 
 | Layer | Stack |
