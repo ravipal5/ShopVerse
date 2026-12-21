@@ -5,10 +5,20 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "account_otps", uniqueConstraints =
-    @UniqueConstraint(name = "uk_account_otp_purpose", columnNames = {"user_id", "purpose"}))
+@Table(
+        name = "account_otps",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_account_otp_purpose",
+                        columnNames = {"user_id", "purpose"}))
 public class AccountOtp {
-    public enum Purpose { EMAIL_CHANGE, MOBILE_CHANGE, PASSWORD_RESET, MOBILE_LOGIN }
+    public enum Purpose {
+        EMAIL_CHANGE,
+        MOBILE_CHANGE,
+        PASSWORD_RESET,
+        MOBILE_LOGIN,
+        CONTACT_AUTHORIZATION
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -28,8 +38,14 @@ public class AccountOtp {
     @Column(length = 64)
     private String codeDigest;
 
+    @Column(unique = true, length = 128)
+    private String messageCentralVerificationId;
+
     @Column(length = 255)
     private String newContact;
+
+    @Column(length = 8)
+    private String deliveryChannel;
 
     @Column(length = 36)
     private String credentialStamp;
@@ -49,19 +65,23 @@ public class AccountOtp {
 
     public boolean canSend(Instant now) {
         return (issuedAt == null || !issuedAt.plusSeconds(60).isAfter(now))
-            && (sendWindowStartedAt == null || !sendWindowStartedAt.plusSeconds(3600).isAfter(now)
-                || sendsInWindow < 3);
+                && (sendWindowStartedAt == null
+                        || !sendWindowStartedAt.plusSeconds(3600).isAfter(now)
+                        || sendsInWindow < 3);
     }
 
-    public void issue(UUID challenge, String digest, String contact, Instant now) {
-        if (sendWindowStartedAt == null || !sendWindowStartedAt.plusSeconds(3600).isAfter(now)) {
+    public void issue(UUID challenge, String digest, String contact, String channel, Instant now) {
+        if (sendWindowStartedAt == null
+                || !sendWindowStartedAt.plusSeconds(3600).isAfter(now)) {
             sendWindowStartedAt = now;
             sendsInWindow = 0;
         }
         sendsInWindow++;
         challengeId = challenge.toString();
         codeDigest = digest;
+        messageCentralVerificationId = null;
         newContact = contact;
+        deliveryChannel = channel;
         credentialStamp = user.getCredentialStamp();
         issuedAt = now;
         expiresAt = now.plusSeconds(600);
@@ -69,8 +89,10 @@ public class AccountOtp {
     }
 
     public boolean isActive(Instant now) {
-        return codeDigest != null && remainingAttempts > 0 && expiresAt.isAfter(now)
-            && java.util.Objects.equals(credentialStamp, user.getCredentialStamp());
+        return (codeDigest != null || messageCentralVerificationId != null)
+                && remainingAttempts > 0
+                && expiresAt.isAfter(now)
+                && java.util.Objects.equals(credentialStamp, user.getCredentialStamp());
     }
 
     public void recordFailure() {
@@ -79,11 +101,33 @@ public class AccountOtp {
 
     public void consume() {
         codeDigest = null;
+        messageCentralVerificationId = null;
         newContact = null;
         remainingAttempts = 0;
     }
 
-    public String getChallengeId() { return challengeId; }
-    public String getCodeDigest() { return codeDigest; }
-    public String getNewContact() { return newContact; }
+    public String getChallengeId() {
+        return challengeId;
+    }
+
+    public String getCodeDigest() {
+        return codeDigest;
+    }
+
+    public void useMessageCentralVerification(String verificationId) {
+        codeDigest = null;
+        messageCentralVerificationId = verificationId;
+    }
+
+    public String getMessageCentralVerificationId() {
+        return messageCentralVerificationId;
+    }
+
+    public String getNewContact() {
+        return newContact;
+    }
+
+    public String getDeliveryChannel() {
+        return deliveryChannel;
+    }
 }

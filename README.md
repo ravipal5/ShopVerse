@@ -28,6 +28,12 @@ The local catalog assistant works with the database. An optional Gemini integrat
 
 Administrators can view activity and catalog metrics, add and edit products and customers, manage stock, and update order fulfilment and shipment location. Provision the first administrator by setting `SHOPVERSE_ADMIN_EMAIL` and `SHOPVERSE_ADMIN_PASSWORD` before starting the backend. Provisioning an existing account requires its current password.
 
+Under **Admin → Customers → View / edit**, administrators can update account names, email, linked mobile, password, notification and payment preferences, and saved addresses. Credential changes invalidate other existing sessions while retaining the authenticated administrator's current session. Role and suspension changes must leave an active administrator. Account deletion preserves past orders.
+
+From **Profile → Settings**, every account can change its email or mobile number by confirming the current password or an OTP sent to the existing contact, followed by a second OTP. Email changes verify the new email address. Mobile changes use SMS when available, with registered-email authorization as a fallback when SMS is unavailable. A number saved through email authorization or edited directly by an administrator is marked unverified until an SMS OTP confirms ownership. Previously linked mobile numbers preserve their existing state.
+
+Sign in with either the current email address or mobile number using a password or OTP. Email OTP uses the configured email provider and mobile OTP uses the SMS provider when the phone is verified. Contact changes automatically update the account's sign-in credentials.
+
 ## Local setup
 
 **Requirements** — Java 21, Node.js 24, npm, and Docker with Compose. These commands use PowerShell on Windows.
@@ -85,9 +91,60 @@ Set backend variables in the terminal that starts Spring Boot. The repository in
 | Feature | Configuration |
 | --- | --- |
 | Gemini | Set `GEMINI_API_KEY` to enable Gemini product answers and command interpretation. The default model is `gemini-3.1-flash-lite`. Enable `SHOPVERSE_GEMINI_GOOGLE_SEARCH_ENABLED` only for a project with Search grounding access. |
-| Contact verification | Configure `SHOPVERSE_OTP_SECRET` and the Resend or Twilio delivery variables. For loopback-only customer testing, set `SHOPVERSE_OTP_DEMO=true` and `SERVER_ADDRESS=127.0.0.1`. |
+| Contact verification | Configure `SHOPVERSE_OTP_SECRET`, Brevo or Resend for email delivery, and 2Factor or Twilio for SMS. For loopback-only customer testing, set `SHOPVERSE_OTP_DEMO=true` and `SERVER_ADDRESS=127.0.0.1`. |
 | Hosted test payments | Set `SHOPVERSE_RAZORPAY_KEY_ID` and `SHOPVERSE_RAZORPAY_KEY_SECRET` to Razorpay Test Mode values. Set `SHOPVERSE_RAZORPAY_WEBHOOK_SECRET` if using the payment-link webhook. |
 | Checkout simulation | Set `SHOPVERSE_PAYMENT_SIMULATION_ENABLED=true` for local card, UPI, and QR approval flows. |
+
+### Free email OTP with Brevo
+
+Create a free Brevo account, register and verify a sender email, and generate an API key under **SMTP & API → API keys**. Brevo's free email plan includes up to 300 sends per day. [Brevo free plan](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) · [API authentication](https://developers.brevo.com/docs/api-key-authentication)
+
+In the PowerShell terminal that starts the backend, configure:
+
+```powershell
+$brevoKey = Read-Host "Brevo API key" -AsSecureString
+$env:SHOPVERSE_BREVO_API_KEY = [System.Net.NetworkCredential]::new("", $brevoKey).Password
+Remove-Variable brevoKey
+$env:SHOPVERSE_BREVO_EMAIL_FROM = Read-Host "Verified Brevo sender email"
+$env:SHOPVERSE_OTP_DEMO = "false"
+if (-not $env:SHOPVERSE_OTP_SECRET) {
+    $otpBytes = New-Object byte[] 32
+    $otpRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $otpRandom.GetBytes($otpBytes)
+    $otpRandom.Dispose()
+    $env:SHOPVERSE_OTP_SECRET = [Convert]::ToBase64String($otpBytes)
+    [Environment]::SetEnvironmentVariable("SHOPVERSE_OTP_SECRET", $env:SHOPVERSE_OTP_SECRET, "User")
+    Remove-Variable otpBytes, otpRandom
+}
+```
+
+Set a persistent random `SHOPVERSE_OTP_SECRET` of at least 32 bytes in local configuration and restart the backend. Email verification and password recovery use Brevo when configured. Mobile sign-in can send its code to the registered email of an account with a linked mobile number.
+
+### SMS OTP with 2Factor
+
+Create a [2Factor trial account](https://2factor.in/v3/signup/), complete any required mobile and email verification, and obtain its API key. The trial has limited test credits and provider eligibility requirements. Live delivery and continued usage depend on the provider's account permissions and available balance. ShopVerse uses the [custom OTP SMS endpoint](https://2factor.in/API/DOCS/SMS_OTP.html) for Indian mobile numbers.
+
+```powershell
+$smsKey = Read-Host "2Factor API key" -AsSecureString
+$env:SHOPVERSE_2FACTOR_API_KEY = [System.Net.NetworkCredential]::new("", $smsKey).Password
+Remove-Variable smsKey
+$env:SHOPVERSE_OTP_DEMO = "false"
+```
+
+Restart the backend from that terminal. In Profile → Settings, verify the existing mobile number or change it using a code sent to the new number. Once verified, mobile OTP sign-in and recovery can use direct SMS. 2Factor is an alternative to Message Central and Twilio. Twilio trial delivery is limited to verified recipients and available trial credits.
+
+### SMS text verification with Message Central
+
+Create a [Message Central VerifyNow account](https://console.messagecentral.com/) and obtain the authentication token from its API integration page. The [VerifyNow SMS API](https://www.messagecentral.com/en-in/product/verify-now/api) provides trial credits and supports SMS text delivery in India. Configure the token in the backend environment and restart the backend.
+
+```powershell
+$smsToken = Read-Host "Message Central authentication token" -AsSecureString
+$env:SHOPVERSE_MESSAGE_CENTRAL_AUTH_TOKEN = [System.Net.NetworkCredential]::new("", $smsToken).Password
+Remove-Variable smsToken
+$env:SHOPVERSE_OTP_DEMO = "false"
+```
+
+Message Central takes precedence over other configured SMS providers and explicitly requests `flowType=SMS` with six-digit codes. It generates and validates the code through its API. ShopVerse retains account-bound, single-use challenges, attempt limits and contact verification rules. Delivery is subject to provider credit, routing and eligibility.
 
 To set the Gemini key from a masked prompt in Windows PowerShell 5.1 or PowerShell 7:
 

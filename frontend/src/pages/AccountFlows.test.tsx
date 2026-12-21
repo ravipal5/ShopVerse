@@ -18,28 +18,33 @@ const requests: Request[] = [];
 let signedIn: boolean;
 
 function openAccountFlow(path: string, handlePost: (request: Request) => Response) {
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    const path = url.slice(url.indexOf("/api/"));
-    expect(init?.credentials).toBe("include");
-    if (path === "/api/auth/me") return Response.json({ authenticated: signedIn, ...shopper });
-    if (path === "/api/auth/csrf") return Response.json({ token: csrfToken });
-    expect(init?.method).toBe("POST");
-    expect(new Headers(init?.headers).get("X-XSRF-TOKEN")).toBe(csrfToken);
-    const request = { path, body: JSON.parse(String(init?.body)) };
-    requests.push(request);
-    return handlePost(request);
-  }));
-  render(<MemoryRouter initialEntries={[{ pathname: path, state: { from: { pathname: "/account" } } }]}>
-    <AuthProvider>
-      <Routes>
-        <Route path="/register" element={<Register />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/" element={<SignedInProfile />} />
-        <Route path="/account" element={<SignedInProfile />} />
-      </Routes>
-    </AuthProvider>
-  </MemoryRouter>);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const path = url.slice(url.indexOf("/api/"));
+      expect(init?.credentials).toBe("include");
+      if (path === "/api/auth/me") return Response.json({ authenticated: signedIn, ...shopper });
+      if (path === "/api/auth/csrf") return Response.json({ token: csrfToken });
+      expect(init?.method).toBe("POST");
+      expect(new Headers(init?.headers).get("X-XSRF-TOKEN")).toBe(csrfToken);
+      const request = { path, body: JSON.parse(String(init?.body)) };
+      requests.push(request);
+      return handlePost(request);
+    }),
+  );
+  render(
+    <MemoryRouter initialEntries={[{ pathname: path, state: { from: { pathname: "/account" } } }]}>
+      <AuthProvider>
+        <Routes>
+          <Route path="/register" element={<Register />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/" element={<SignedInProfile />} />
+          <Route path="/account" element={<SignedInProfile />} />
+        </Routes>
+      </AuthProvider>
+    </MemoryRouter>,
+  );
 }
 
 function SignedInProfile() {
@@ -47,7 +52,11 @@ function SignedInProfile() {
   return <h1>{user ? `Profile for ${user.email}` : "Guest"}</h1>;
 }
 
-function fill(label: string | RegExp, value: string, scope: Pick<typeof screen, "getByLabelText"> = screen) {
+function fill(
+  label: string | RegExp,
+  value: string,
+  scope: Pick<typeof screen, "getByLabelText"> = screen,
+) {
   fireEvent.change(scope.getByLabelText(label), { target: { value } });
 }
 
@@ -63,8 +72,18 @@ beforeEach(() => {
   signedIn = false;
   if (needsDialogMethods) {
     Object.defineProperties(dialogPrototype, {
-      showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true; } },
-      close: { configurable: true, value(this: HTMLDialogElement) { this.open = false; } },
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
     });
   }
 });
@@ -76,6 +95,36 @@ afterEach(() => {
     Reflect.deleteProperty(dialogPrototype, "close");
   }
   vi.unstubAllGlobals();
+});
+
+it("redirects an unknown email to registration and preserves the email", async () => {
+  openAccountFlow("/login", () =>
+    Response.json(
+      {
+        message: "No account found. Please create your account.",
+        code: "ACCOUNT_NOT_FOUND",
+      },
+      { status: 404 },
+    ),
+  );
+  fill("Email address", shopper.email);
+  fill("Password", password);
+  submit("Sign In");
+  await screen.findByRole("heading", { name: "Create account" });
+  expect(screen.getByLabelText("Email address")).toHaveProperty("value", shopper.email);
+  expect(screen.getByRole("status").textContent).toContain("Please create your account");
+});
+
+it("redirects an unknown mobile to registration and preserves the mobile", async () => {
+  openAccountFlow("/login", () =>
+    Response.json({ detail: "No account found. Please create your account." }, { status: 404 }),
+  );
+  submit("Login with OTP");
+  fireEvent.click(screen.getByRole("radio", { name: "Mobile number" }));
+  fill("Registered mobile number", mobile);
+  submit("Send sign-in code");
+  await screen.findByRole("heading", { name: "Create account" });
+  expect(screen.getByLabelText(/Mobile number/)).toHaveProperty("value", mobile);
 });
 
 it("validates signup and links the optional mobile number with a verification code", async () => {
@@ -95,7 +144,9 @@ it("validates signup and links the optional mobile number with a verification co
   fill("Confirm password", "WrongConfirmation9!");
   submit("Create account");
   expect(requests).toEqual([]);
-  expect(screen.getByLabelText<HTMLInputElement>("Email address").validity.patternMismatch).toBe(true);
+  expect(screen.getByLabelText<HTMLInputElement>("Email address").validity.patternMismatch).toBe(
+    true,
+  );
 
   fill("Email address", shopper.email);
   submit("Create account");
@@ -111,10 +162,16 @@ it("validates signup and links the optional mobile number with a verification co
   submit("Verify mobile", dialog);
   expect(await screen.findByRole("heading", { name: `Profile for ${shopper.email}` })).toBeTruthy();
   expect(requests).toEqual([
-    { path: "/api/auth/register", body: { fullName: shopper.fullName, email: shopper.email, password } },
+    {
+      path: "/api/auth/register",
+      body: { fullName: shopper.fullName, email: shopper.email, password },
+    },
     { path: "/api/auth/login", body: { email: shopper.email, password } },
-    { path: "/api/account/security/mobile/request", body: { mobile } },
-    { path: "/api/account/security/mobile/confirm", body: { challengeId: challenge.challengeId, code: demoCode } },
+    { path: "/api/account/security/mobile/request", body: { mobile, password } },
+    {
+      path: "/api/account/security/mobile/confirm",
+      body: { challengeId: challenge.challengeId, code: demoCode },
+    },
   ]);
 });
 
@@ -143,12 +200,14 @@ it("keeps the mobile OTP dialog open after a wrong code and opens the same profi
     }
     expect(path).toBe("/api/auth/mobile-login/confirm");
     expect(body.challengeId).toBe(challenge.challengeId);
-    if (body.code !== demoCode) return Response.json({ detail: "Incorrect verification code." }, { status: 400 });
+    if (body.code !== demoCode)
+      return Response.json({ detail: "Incorrect verification code." }, { status: 400 });
     signedIn = true;
     return Response.json(shopper);
   });
-  submit("Mobile code");
-  fill("Verified mobile number", mobile);
+  submit("Login with OTP");
+  fireEvent.click(screen.getByRole("radio", { name: "Mobile number" }));
+  fill("Registered mobile number", mobile);
   submit("Send sign-in code");
   const dialog = within(await screen.findByRole("dialog", { name: "Sign in with your mobile" }));
   expect(dialog.getByText(demoCode)).toBeTruthy();
@@ -160,33 +219,76 @@ it("keeps the mobile OTP dialog open after a wrong code and opens the same profi
   expect(await screen.findByRole("heading", { name: `Profile for ${shopper.email}` })).toBeTruthy();
 });
 
+it("signs in with the mobile number and password", async () => {
+  openAccountFlow("/login", ({ path, body }) => {
+    expect(path).toBe("/api/auth/login");
+    expect(body).toEqual({ mobile, password });
+    signedIn = true;
+    return Response.json(shopper);
+  });
+  fireEvent.click(screen.getByRole("radio", { name: "Mobile number" }));
+  fill("Registered mobile number", mobile);
+  fill("Password", password);
+  submit("Sign In");
+  expect(await screen.findByRole("heading", { name: `Profile for ${shopper.email}` })).toBeTruthy();
+});
+
+it("signs in with an email OTP", async () => {
+  openAccountFlow("/login", ({ path, body }) => {
+    if (path === "/api/auth/email-login/request") {
+      expect(body).toEqual({ email: shopper.email });
+      return Response.json({ ...challenge, deliveryChannel: "EMAIL" });
+    }
+    expect(path).toBe("/api/auth/email-login/confirm");
+    expect(body).toEqual({ challengeId: challenge.challengeId, code: demoCode });
+    signedIn = true;
+    return Response.json(shopper);
+  });
+  submit("Login with OTP");
+  fill("Registered email", shopper.email);
+  submit("Send sign-in code");
+  const dialog = within(await screen.findByRole("dialog", { name: "Sign in with your email" }));
+  fill("Verification code", demoCode, dialog);
+  submit("Verify and sign in", dialog);
+  expect(await screen.findByRole("heading", { name: `Profile for ${shopper.email}` })).toBeTruthy();
+});
+
 it.each([
   { channel: "EMAIL", label: "Registered email", identifier: shopper.email },
   { channel: "SMS", label: "Verified mobile number", identifier: mobile },
-])("resets a password through $channel and returns to sign-in", async ({ channel, label, identifier }) => {
-  const newPassword = "NewShopperPassword7!";
-  openAccountFlow("/forgot-password", ({ path }) => {
-    if (path === "/api/auth/password-reset/request") return Response.json(challenge);
-    if (path === "/api/auth/password-reset/confirm") return new Response(null, { status: 204 });
-    throw new Error(`Unexpected request: ${path}`);
-  });
-  fill("Send code by", channel);
-  fill(label, identifier);
-  submit("Send code");
-  const dialog = within(await screen.findByRole("dialog", { name: "Verify your reset code" }));
-  fill("Verification code", demoCode, dialog);
-  fill("New password", newPassword, dialog);
-  fill("Re-enter new password", password, dialog);
-  submit("Reset password", dialog);
-  expect(dialog.getByRole("alert").textContent).toBe("The new passwords do not match.");
-  expect(requests).toHaveLength(1);
-  fill("Re-enter new password", newPassword, dialog);
-  submit("Reset password", dialog);
-  expect(await screen.findByText("Password reset. Sign in with your new password.")).toBeTruthy();
-  expect(requests).toEqual([
-    { path: "/api/auth/password-reset/request", body: { channel, identifier } },
-    { path: "/api/auth/password-reset/confirm", body: {
-      challengeId: challenge.challengeId, code: demoCode, newPassword, confirmation: newPassword,
-    } },
-  ]);
-});
+])(
+  "resets a password through $channel and returns to sign-in",
+  async ({ channel, label, identifier }) => {
+    const newPassword = "NewShopperPassword7!";
+    openAccountFlow("/forgot-password", ({ path }) => {
+      if (path === "/api/auth/password-reset/request") return Response.json(challenge);
+      if (path === "/api/auth/password-reset/confirm") return new Response(null, { status: 204 });
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    fill("Send code by", channel);
+    fill(label, identifier);
+    submit("Send code");
+    const dialog = within(await screen.findByRole("dialog", { name: "Verify your reset code" }));
+    fill("Verification code", demoCode, dialog);
+    fill("New password", newPassword, dialog);
+    fill("Re-enter new password", password, dialog);
+    submit("Reset password", dialog);
+    expect(dialog.getByRole("alert").textContent).toBe("The new passwords do not match.");
+    expect(requests).toHaveLength(1);
+    fill("Re-enter new password", newPassword, dialog);
+    submit("Reset password", dialog);
+    expect(await screen.findByText("Password reset. Sign in with your new password.")).toBeTruthy();
+    expect(requests).toEqual([
+      { path: "/api/auth/password-reset/request", body: { channel, identifier } },
+      {
+        path: "/api/auth/password-reset/confirm",
+        body: {
+          challengeId: challenge.challengeId,
+          code: demoCode,
+          newPassword,
+          confirmation: newPassword,
+        },
+      },
+    ]);
+  },
+);

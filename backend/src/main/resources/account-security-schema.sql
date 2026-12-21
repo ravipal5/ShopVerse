@@ -7,11 +7,11 @@ BEGIN
         SELECT 1 FROM pg_constraint
         WHERE conrelid = 'account_otps'::regclass
           AND conname = 'account_otps_purpose_check'
-          AND pg_get_constraintdef(oid) LIKE '%MOBILE_LOGIN%'
+          AND pg_get_constraintdef(oid) LIKE '%CONTACT_AUTHORIZATION%'
     ) THEN
         ALTER TABLE account_otps DROP CONSTRAINT IF EXISTS account_otps_purpose_check;
         ALTER TABLE account_otps ADD CONSTRAINT account_otps_purpose_check
-            CHECK (purpose IN ('EMAIL_CHANGE', 'MOBILE_CHANGE', 'PASSWORD_RESET', 'MOBILE_LOGIN'));
+            CHECK (purpose IN ('EMAIL_CHANGE', 'MOBILE_CHANGE', 'PASSWORD_RESET', 'MOBILE_LOGIN', 'CONTACT_AUTHORIZATION'));
     END IF;
 END
 $account_security_schema$;

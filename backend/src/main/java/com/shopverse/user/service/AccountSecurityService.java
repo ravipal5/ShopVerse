@@ -7,17 +7,6 @@ import com.shopverse.user.entity.User;
 import com.shopverse.user.repository.AccountOtpRepository;
 import com.shopverse.user.repository.UserRepository;
 import com.shopverse.user.service.OtpDelivery.Channel;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -27,6 +16,16 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AccountSecurityService {
@@ -40,8 +39,12 @@ public class AccountSecurityService {
     private final ApplicationEventPublisher events;
     private final byte[] secret;
 
-    public AccountSecurityService(UserRepository users, AccountOtpRepository codes, PasswordEncoder passwords,
-            OtpDelivery delivery, ApplicationEventPublisher events,
+    public AccountSecurityService(
+            UserRepository users,
+            AccountOtpRepository codes,
+            PasswordEncoder passwords,
+            OtpDelivery delivery,
+            ApplicationEventPublisher events,
             @Value("${SHOPVERSE_OTP_SECRET:}") String secret) {
         this.users = users;
         this.codes = codes;
@@ -53,24 +56,94 @@ public class AccountSecurityService {
 
     @Transactional(readOnly = true)
     public SecuritySettings settings(Long userId) {
-        var user = users.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        return new SecuritySettings(user.getEmail(), user.getMobile(), available(Channel.EMAIL), available(Channel.SMS));
+        var user = users.findById(userId)
+                .filter(User::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        return new SecuritySettings(
+                user.getEmail(),
+                user.getMobile(),
+                user.isMobileVerified(),
+                available(Channel.EMAIL),
+                available(Channel.SMS));
     }
 
     @Transactional
-    public Challenge requestContact(Long userId, Channel channel, String destination) {
-        if (!available(channel)) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "This verification channel is unavailable.");
-        }
+    public Challenge requestContactAuthorization(Long userId, Channel channel) {
         var user = lockUser(userId);
+        if (channel == Channel.SMS && !user.isMobileVerified()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Your current mobile number is not verified. Use email instead.");
+        }
+        if (!available(channel)) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "This verification channel is unavailable.");
+        }
+        if (user.isAdministrator() && delivery.isDemoMode()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "Use your current password or a configured verification provider.");
+        }
+        var challenge = issue(
+                user,
+                Purpose.CONTACT_AUTHORIZATION,
+                channel,
+                channel == Channel.EMAIL ? user.getEmail() : user.getMobile(),
+                null);
+        if (challenge == null)
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Wait before requesting another code.");
+        return challenge;
+    }
+
+    @Transactional(noRollbackFor = InvalidCode.class)
+    public Challenge requestContact(
+            Long userId,
+            Channel channel,
+            String destination,
+            String password,
+            UUID recoveryChallengeId,
+            String recoveryCode) {
+        var user = lockUser(userId);
+        Channel deliveryChannel = channel == Channel.SMS && !available(Channel.SMS) ? Channel.EMAIL : channel;
+        if (!available(deliveryChannel)) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "No available verification channel. Please try again later.");
+        }
         var current = channel == Channel.EMAIL ? user.getEmail() : user.getMobile();
-        if (Objects.equals(current, destination)) {
+        if (Objects.equals(current, destination)
+                && channel == Channel.SMS
+                && deliveryChannel == Channel.EMAIL
+                && !user.isMobileVerified()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "SMS delivery is required to verify your existing mobile number.");
+        }
+        if (Objects.equals(current, destination) && (channel == Channel.EMAIL || user.isMobileVerified())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a different contact.");
         }
-        Challenge challenge = issue(user, contactPurpose(channel), channel, destination, destination);
+        if (!Objects.equals(current, destination)
+                && (channel == Channel.EMAIL
+                        ? users.existsByEmailIgnoreCase(destination)
+                        : users.existsByMobile(destination))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This contact is already in use.");
+        }
+        AccountOtp authorization = null;
+        if (password != null && !password.isBlank()) {
+            checkPassword(user, password);
+        } else if (recoveryChallengeId != null && recoveryCode != null && recoveryCode.matches("[0-9]{6}")) {
+            authorization = verify(user, Purpose.CONTACT_AUTHORIZATION, recoveryChallengeId, recoveryCode);
+        } else {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Enter your current password or verify a code sent to your existing contact.");
+        }
+        Challenge challenge = issue(
+                user,
+                contactPurpose(channel),
+                deliveryChannel,
+                channel == Channel.SMS && deliveryChannel == Channel.EMAIL ? user.getEmail() : destination,
+                destination);
         if (challenge == null) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Wait before requesting another code.");
         }
+        if (authorization != null) authorization.consume();
         return challenge;
     }
 
@@ -78,12 +151,20 @@ public class AccountSecurityService {
     public AccountPrincipal confirmContact(Long userId, Channel channel, UUID challenge, String code) {
         var user = lockUser(userId);
         var otp = verify(user, contactPurpose(channel), challenge, code);
+        if (otp.getDeliveryChannel() == null) throw new InvalidCode();
         String contact = otp.getNewContact();
-        if (channel == Channel.EMAIL ? users.existsByEmailIgnoreCase(contact) : users.existsByMobile(contact)) {
+        var current = channel == Channel.EMAIL ? user.getEmail() : user.getMobile();
+        if (!Objects.equals(current, contact)
+                && (channel == Channel.EMAIL
+                        ? users.existsByEmailIgnoreCase(contact)
+                        : users.existsByMobile(contact))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This contact is already in use.");
         }
         if (channel == Channel.EMAIL) user.setEmail(contact);
-        else user.setMobile(contact);
+        else {
+            user.setMobile(contact);
+            if (Channel.SMS.name().equals(otp.getDeliveryChannel())) user.markMobileVerified();
+        }
         otp.consume();
         user.rotateCredentialStamp();
         try {
@@ -106,34 +187,70 @@ public class AccountSecurityService {
 
     @Transactional
     public Challenge requestReset(Channel channel, String identifier) {
-        if (!available(channel)) return fallbackChallenge();
         String normalized = identifier.strip();
         var account = channel == Channel.EMAIL
-            ? users.findForUpdateByEmailIgnoreCase(normalized.toLowerCase(Locale.ROOT))
-            : users.findForUpdateByMobile(normalized);
-        if (account.isEmpty()) return fallbackChallenge();
+                ? users.findForUpdateByEmailIgnoreCase(normalized.toLowerCase(Locale.ROOT))
+                : users.findForUpdateByMobile(normalized);
+        if (account.isEmpty() || !account.get().isActive()) return fallbackChallenge();
         var user = account.get();
+        Channel deliveryChannel = channel == Channel.SMS && (!available(Channel.SMS) || !user.isMobileVerified())
+                ? Channel.EMAIL
+                : channel;
+        if (!available(deliveryChannel)) return fallbackChallenge();
         if (user.isAdministrator() && delivery.isDemoMode()) return fallbackChallenge();
-        String destination = channel == Channel.EMAIL ? user.getEmail() : user.getMobile();
-        Challenge challenge = issue(user, Purpose.PASSWORD_RESET, channel, destination, null);
+        String destination = deliveryChannel == Channel.EMAIL ? user.getEmail() : user.getMobile();
+        Challenge challenge = issue(user, Purpose.PASSWORD_RESET, deliveryChannel, destination, null);
         return challenge == null ? fallbackChallenge() : challenge;
     }
 
     @Transactional
-    public Challenge requestMobileLogin(String mobile) {
-        if (!available(Channel.SMS)) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Mobile sign-in is unavailable.");
+    public Challenge requestMobileLogin(String mobile, Channel channel) {
+        return requestSignIn(users.findForUpdateByMobile(mobile), channel);
+    }
+
+    @Transactional
+    public Challenge requestEmailLogin(String email) {
+        return requestSignIn(
+                users.findForUpdateByEmailIgnoreCase(email.strip().toLowerCase(Locale.ROOT)), Channel.EMAIL);
+    }
+
+    private Challenge requestSignIn(java.util.Optional<User> account, Channel channel) {
+        var user = account.filter(candidate -> !candidate.isAccountDeleted())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "No account found. Please create your account."));
+        if (user.isSuspended()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Your account is suspended. Contact ShopVerse support.");
         }
-        return users.findForUpdateByMobile(mobile)
-            .filter(user -> !user.isAdministrator() || !delivery.isDemoMode())
-            .map(user -> issue(user, Purpose.MOBILE_LOGIN, Channel.SMS, user.getMobile(), null))
-            .orElseGet(this::fallbackChallenge);
+        Channel deliveryChannel = channel == Channel.SMS && (!available(Channel.SMS) || !user.isMobileVerified())
+                ? Channel.EMAIL
+                : channel;
+        if (!available(deliveryChannel)) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    channel == Channel.SMS
+                            ? "SMS sign-in is unavailable. Try the email code option."
+                            : "Email code delivery is unavailable.");
+        }
+        if (user.isAdministrator() && delivery.isDemoMode()) return fallbackChallenge();
+        var challenge = issue(
+                user,
+                Purpose.MOBILE_LOGIN,
+                deliveryChannel,
+                deliveryChannel == Channel.SMS ? user.getMobile() : user.getEmail(),
+                null);
+        if (challenge == null)
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many sign-in codes requested. Please wait before trying again or sign in with your password.");
+        return challenge;
     }
 
     @Transactional(noRollbackFor = InvalidCode.class)
     public AccountPrincipal confirmMobileLogin(UUID challenge, String code) {
         var user = codes.findAccountId(challenge.toString(), Purpose.MOBILE_LOGIN)
-            .flatMap(users::findForUpdateById).orElseThrow(InvalidCode::new);
+                .flatMap(users::findForUpdateById)
+                .orElseThrow(InvalidCode::new);
         verify(user, Purpose.MOBILE_LOGIN, challenge, code).consume();
         return new AccountPrincipal(user);
     }
@@ -142,7 +259,8 @@ public class AccountSecurityService {
     public void resetPassword(UUID challenge, String code, String newPassword, String confirmation) {
         validateNewPassword(newPassword, confirmation);
         var user = codes.findAccountId(challenge.toString(), Purpose.PASSWORD_RESET)
-            .flatMap(users::findForUpdateById).orElseThrow(InvalidCode::new);
+                .flatMap(users::findForUpdateById)
+                .orElseThrow(InvalidCode::new);
         var otp = verify(user, Purpose.PASSWORD_RESET, challenge, code);
         updatePassword(user, newPassword);
         otp.consume();
@@ -154,15 +272,20 @@ public class AccountSecurityService {
         if (!otp.canSend(now)) return null;
         UUID challenge = UUID.randomUUID();
         String code = generateCode();
-        otp.issue(challenge, digest(challenge, code), newContact, now);
+        otp.issue(challenge, digest(challenge, code), newContact, channel.name(), now);
+        if (delivery.usesMessageCentral(channel)) {
+            otp.useMessageCentralVerification(delivery.startMessageCentralVerification(recipient));
+            codes.save(otp);
+            return new Challenge(challenge, null, channel);
+        }
         codes.save(otp);
-        if (delivery.isDemoMode()) return new Challenge(challenge, code);
+        if (delivery.isDemoMode()) return new Challenge(challenge, code, channel);
         events.publishEvent(new OtpDelivery.Message(channel, recipient, code));
-        return new Challenge(challenge, null);
+        return new Challenge(challenge, null, channel);
     }
 
     private Challenge fallbackChallenge() {
-        return new Challenge(UUID.randomUUID(), null);
+        return new Challenge(UUID.randomUUID(), null, null);
     }
 
     private String generateCode() {
@@ -170,18 +293,26 @@ public class AccountSecurityService {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Challenge(UUID challengeId, String demoCode) {
+    public record Challenge(UUID challengeId, String demoCode, Channel deliveryChannel) {
         @Override
-        public String toString() { return "OTP challenge " + challengeId; }
+        public String toString() {
+            return "OTP challenge " + challengeId;
+        }
     }
 
     private AccountOtp verify(User user, Purpose purpose, UUID challenge, String code) {
+        if (!user.isActive()) throw new InvalidCode();
         var otp = codes.findByUser_IdAndPurpose(user.getId(), purpose)
-            .filter(value -> challenge.toString().equals(value.getChallengeId()) && value.isActive(Instant.now()))
-            .orElseThrow(InvalidCode::new);
-        if (secret.length < 32 || !MessageDigest.isEqual(
-                digest(challenge, code).getBytes(StandardCharsets.US_ASCII),
-                otp.getCodeDigest().getBytes(StandardCharsets.US_ASCII))) {
+                .filter(value -> challenge.toString().equals(value.getChallengeId()) && value.isActive(Instant.now()))
+                .orElseThrow(InvalidCode::new);
+        String remoteId = otp.getMessageCentralVerificationId();
+        boolean valid = secret.length >= 32
+                && (remoteId != null
+                        ? delivery.verifyMessageCentralCode(remoteId, code)
+                        : MessageDigest.isEqual(
+                                digest(challenge, code).getBytes(StandardCharsets.US_ASCII),
+                                otp.getCodeDigest().getBytes(StandardCharsets.US_ASCII)));
+        if (!valid) {
             otp.recordFailure();
             throw new InvalidCode();
         }
@@ -203,13 +334,16 @@ public class AccountSecurityService {
     }
 
     private void checkPassword(User user, String password) {
-        if (password.getBytes(StandardCharsets.UTF_8).length > 72 || !passwords.matches(password, user.getPasswordHash())) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72
+                || !passwords.matches(password, user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect.");
         }
     }
 
     private User lockUser(Long id) {
-        return users.findForUpdateById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        return users.findForUpdateById(id)
+                .filter(User::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
     private boolean available(Channel channel) {
@@ -230,9 +364,12 @@ public class AccountSecurityService {
         }
     }
 
-    public record SecuritySettings(String email, String mobile, boolean emailOtpAvailable, boolean smsOtpAvailable) {}
+    public record SecuritySettings(
+            String email, String mobile, boolean mobileVerified, boolean emailOtpAvailable, boolean smsOtpAvailable) {}
 
     public static final class InvalidCode extends ResponseStatusException {
-        InvalidCode() { super(HttpStatus.BAD_REQUEST, INVALID_CODE); }
+        InvalidCode() {
+            super(HttpStatus.BAD_REQUEST, INVALID_CODE);
+        }
     }
 }

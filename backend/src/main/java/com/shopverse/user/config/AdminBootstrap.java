@@ -3,14 +3,13 @@ package com.shopverse.user.config;
 import com.shopverse.user.dto.ContactRules;
 import com.shopverse.user.entity.User;
 import com.shopverse.user.repository.UserRepository;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 
 @Component
 public class AdminBootstrap implements CommandLineRunner {
@@ -19,8 +18,11 @@ public class AdminBootstrap implements CommandLineRunner {
     private final String email;
     private final String password;
 
-    public AdminBootstrap(UserRepository users, PasswordEncoder passwords,
-            @Value("${SHOPVERSE_ADMIN_EMAIL:}") String email, @Value("${SHOPVERSE_ADMIN_PASSWORD:}") String password) {
+    public AdminBootstrap(
+            UserRepository users,
+            PasswordEncoder passwords,
+            @Value("${SHOPVERSE_ADMIN_EMAIL:}") String email,
+            @Value("${SHOPVERSE_ADMIN_PASSWORD:}") String password) {
         this.users = users;
         this.passwords = passwords;
         this.email = email.strip().toLowerCase(Locale.ROOT);
@@ -31,7 +33,9 @@ public class AdminBootstrap implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         if (email.isEmpty() && password.isEmpty()) return;
-        if (!email.matches(ContactRules.EMAIL) || password.length() < 12
+        if (!users.lockActiveAdministrators().isEmpty()) return;
+        if (!email.matches(ContactRules.EMAIL)
+                || password.length() < 12
                 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalStateException("Set an admin Gmail or Outlook address and a password of 12 to 72 bytes.");
         }
