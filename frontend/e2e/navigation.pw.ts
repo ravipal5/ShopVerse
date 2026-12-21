@@ -15,6 +15,18 @@ test("an unregistered email opens the registration page with the email prefilled
   await expect(page.getByRole("status")).toContainText("Please create your account");
 });
 
+test("theme selection persists across pages and reloads", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Switch to light mode" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
 test("the homepage recovers after a failed catalog request", async ({ page }) => {
   const catalogUrl = "http://localhost:8080/api/products";
   await page.route(catalogUrl, (route) => route.abort());

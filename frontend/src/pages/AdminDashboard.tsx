@@ -4,6 +4,7 @@ import AdminCharts from "../components/AdminCharts";
 import { AdminRecordEditor, CustomerEditor, OrderEditor } from "../components/AdminEditors";
 import Icon from "../components/Icon";
 import ShopVerseLogo from "../components/ShopVerseLogo";
+import ThemeToggle from "../components/ThemeToggle";
 import { useAuth } from "../context/AuthContext";
 import {
   getAdminData,
@@ -185,9 +186,14 @@ function Dashboard({ name }: { name: string }) {
           <Link to="/" className="text-sm font-semibold text-[#17463a] hover:underline">
             ← Storefront
           </Link>
-          <span className="text-sm text-slate-600">
-            Signed in as <strong className="text-slate-900">{name}</strong>
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-slate-600">
+              Signed in as <strong className="text-slate-900">{name}</strong>
+            </span>
+            <div className="hidden lg:block">
+              <ThemeToggle />
+            </div>
+          </div>
         </header>
         <nav
           aria-label="Admin sections"
@@ -533,9 +539,9 @@ function Metric({
         <Icon name={icon} className="size-4" />
       </span>
       <h2 className="text-sm font-medium text-slate-600">{label}</h2>
-      <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+      <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
         {value.toLocaleString("en-IN")}
-      </p>
+      </div>
       {note && <p className="mt-1 text-xs text-slate-600">{note}</p>}
     </section>
   );
@@ -556,7 +562,12 @@ function Table({
     <section className="rounded-2xl border border-[#dbe4de] bg-white">
       <h2 className="px-4 py-4 text-lg font-semibold sm:px-5">{title}</h2>
       {children.length ? (
-        <div className="overflow-x-auto">
+        <div
+          role="region"
+          aria-label={`${title} table`}
+          tabIndex={0}
+          className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-700"
+        >
           <table className="w-full text-sm">
             <thead className="bg-[#eff4f0]">
               <tr>

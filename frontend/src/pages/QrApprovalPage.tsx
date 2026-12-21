@@ -5,7 +5,11 @@ import { formatOrderPrice } from "../services/orderService";
 type Payment = { status: string; totalAmount: number };
 type Decision = "APPROVE" | "CANCEL";
 
-async function readPayment(token: string, signal?: AbortSignal, decision?: Decision): Promise<Payment> {
+async function readPayment(
+  token: string,
+  signal?: AbortSignal,
+  decision?: Decision,
+): Promise<Payment> {
   const response = await fetch("/api/qr-payment", {
     method: decision ? "POST" : "GET",
     headers: { "X-Checkout-Token": token, ...(decision && { "Content-Type": "application/json" }) },
@@ -33,8 +37,11 @@ function QrApproval({ token }: { token: string }) {
   useEffect(() => {
     if (!valid) return;
     const controller = new AbortController();
-    readPayment(token, controller.signal).then(setPayment)
-      .catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
+    readPayment(token, controller.signal)
+      .then(setPayment)
+      .catch((cause: Error) => {
+        if (!controller.signal.aborted) setError(cause.message);
+      });
     return () => controller.abort();
   }, [token, valid]);
 
@@ -57,20 +64,42 @@ function QrApproval({ token }: { token: string }) {
       <h1 className="text-2xl font-bold text-blue-950">ShopVerse demo payment</h1>
       <p className="text-slate-600">No money will be charged.</p>
       {!valid && <p role="alert">This demo payment link is unavailable.</p>}
-      {error && <p role="alert" className="text-red-800">{error}</p>}
+      {error && (
+        <p role="alert" className="text-red-800">
+          {error}
+        </p>
+      )}
       {valid && !payment && !error && <p role="status">Loading payment…</p>}
-      {payment && <p className="text-xl font-semibold">{formatOrderPrice(payment.totalAmount)}</p>}
+      {payment && (
+        <div className="text-xl font-semibold">{formatOrderPrice(payment.totalAmount)}</div>
+      )}
       {pending && (
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" disabled={busy} onClick={() => void decide("APPROVE")}
-            className="min-h-11 rounded-lg bg-blue-900 px-3 font-semibold text-white disabled:opacity-50">Approve</button>
-          <button type="button" disabled={busy} onClick={() => void decide("CANCEL")}
-            className="min-h-11 rounded-lg border border-red-300 px-3 font-semibold text-red-800 disabled:opacity-50">Cancel</button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void decide("APPROVE")}
+            className="min-h-11 rounded-lg bg-blue-900 px-3 font-semibold text-white disabled:opacity-50"
+          >
+            Approve
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void decide("CANCEL")}
+            className="min-h-11 rounded-lg border border-red-300 px-3 font-semibold text-red-800 disabled:opacity-50"
+          >
+            Cancel
+          </button>
         </div>
       )}
-      {payment && !pending && <p role="status">
-        {payment.status === "CANCELLED" ? "Order cancelled or payment link expired." : "Demo payment approved. Order confirmed."}
-      </p>}
+      {payment && !pending && (
+        <p role="status">
+          {payment.status === "CANCELLED"
+            ? "Order cancelled or payment link expired."
+            : "Demo payment approved. Order confirmed."}
+        </p>
+      )}
     </main>
   );
 }

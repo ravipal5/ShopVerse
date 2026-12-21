@@ -102,9 +102,9 @@ function AccountContent() {
             <Icon name="user" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="break-words text-xl font-semibold">
+            <div className="break-words text-xl font-semibold">
               {user?.fullName ?? "Your ShopVerse account"}
-            </p>
+            </div>
             {user?.email && <p className="break-all text-sm text-[#e7ebd6]">{user.email}</p>}
             {user?.mobile && (
               <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[#e7ebd6]">

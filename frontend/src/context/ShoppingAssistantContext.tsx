@@ -11,6 +11,7 @@ import {
 } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ShopVerseLogo from "../components/ShopVerseLogo";
+import ThemeToggle from "../components/ThemeToggle";
 import { recordShoppingSearch, type Product } from "../services/productService";
 import type { ShoppingRequest } from "../services/shoppingRequest";
 import { useAuth } from "./AuthContext";
@@ -105,13 +106,16 @@ export function ShoppingAssistantProvider({ children }: { children: ReactNode })
         <header
           className={`border-b border-[#dce6dd] bg-[#12342b] text-white ${pathname === "/admin" && user?.admin ? "lg:hidden" : ""}`}
         >
-          <Link
-            to="/"
-            className="mx-auto flex min-h-14 max-w-7xl items-center gap-2 px-3 font-bold tracking-tight sm:px-6"
-          >
-            <ShopVerseLogo /> ShopVerse
-          </Link>
+          <div className="mx-auto flex min-h-14 max-w-7xl items-center justify-between gap-2 px-3 font-bold tracking-tight sm:px-6">
+            <Link to="/" className="flex items-center gap-2">
+              <ShopVerseLogo /> ShopVerse
+            </Link>
+            <ThemeToggle />
+          </div>
         </header>
+      )}
+      {["/login", "/register"].includes(pathname) && (
+        <ThemeToggle className="absolute right-3 top-3 z-40 sm:right-5" />
       )}
       {children}
       {(pathname !== "/" || isCatalogPage(pathname, search)) && (

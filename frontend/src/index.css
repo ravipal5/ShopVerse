@@ -1,2 +1,378 @@
-
 @import "tailwindcss";
+
+/* ShopVerse theme tokens. Product photography retains its neutral display surface. */
+.theme-toggle {
+  background-color: #fff;
+  color: #17463a;
+  border: 1px solid #c6d3cb;
+}
+.theme-toggle:hover {
+  background-color: #edf3ec;
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid #78b698;
+  outline-offset: 3px;
+}
+
+/* Strengthen text contrast on light surfaces to the enhanced WCAG threshold. */
+:root:not([data-theme="dark"]) :is([class~="text-slate-500"], [class~="text-slate-600"]) {
+  color: #37465a;
+}
+:root:not([data-theme="dark"])
+  :is([class~="text-[#50625a]"], [class~="text-[#52665b]"], [class~="text-[#486358]"]) {
+  color: #354b40;
+}
+:root:not([data-theme="dark"]) [class~="text-red-600"] {
+  color: #a30d20;
+}
+:root:not([data-theme="dark"]) [class~="text-blue-700"] {
+  color: #153ab4;
+}
+:root [class~="bg-blue-700"] {
+  background-color: #153ab4;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --shop-bg: #0c0d0f;
+  --shop-surface: #17191c;
+  --shop-raised: #22252a;
+  --shop-border: #373a40;
+  --shop-text: #f0f1f3;
+  --shop-muted: #b8bbc2;
+  --shop-accent: #bdc4c1;
+  background-color: var(--shop-bg);
+  color: var(--shop-text);
+}
+
+:root[data-theme="dark"] body {
+  background: var(--shop-bg);
+  color: var(--shop-text);
+}
+:root[data-theme="dark"] .theme-toggle {
+  background: var(--shop-raised);
+  color: var(--shop-text);
+  border-color: var(--shop-border);
+}
+:root[data-theme="dark"] .theme-toggle:hover {
+  background: #30343a;
+}
+
+:root[data-theme="dark"]
+  :is([class~="bg-[#102e25]"], [class~="bg-[#12342b]"], [class~="bg-[#193d33]"]) {
+  background-color: #111317;
+}
+
+:root[data-theme="dark"]
+  :is(
+    [class~="bg-[#113a30]"],
+    [class~="bg-[#143e34]"],
+    [class~="bg-[#173f34]"],
+    [class~="bg-[#17463a]"],
+    [class~="bg-[#183e34]"],
+    [class~="bg-[#1b5143]"],
+    [class~="bg-[#205548]"],
+    [class~="bg-[#206650]"],
+    [class~="bg-[#245b4d]"],
+    [class~="bg-[#26735b]"],
+    [class~="bg-[#2a5647]"]
+  ) {
+  background-color: #343b3a;
+}
+
+:root[data-theme="dark"]
+  :is(
+    [class~="hover:bg-[#113a30]"],
+    [class~="hover:bg-[#12342b]"],
+    [class~="hover:bg-[#143e34]"],
+    [class~="hover:bg-[#205548]"],
+    [class~="hover:bg-[#245b4d]"],
+    [class~="hover:bg-[#26735b]"]
+  ):hover {
+  background-color: #454e4b;
+}
+
+:root[data-theme="dark"] :is([class~="bg-white"], [class~="bg-white/95"]) {
+  background-color: var(--shop-surface);
+}
+:root[data-theme="dark"]
+  :is(
+    [class~="bg-slate-50"],
+    [class~="bg-[#f8f8f3]"],
+    [class~="bg-[#f4f7f4]"],
+    [class~="bg-[#f4f8f5]"],
+    [class~="bg-[#f5f8f4]"],
+    [class~="bg-[#f5f8f5]"],
+    [class~="bg-[#f6f8f5]"],
+    [class~="bg-[#f7faf6]"],
+    [class~="bg-[#f7faf7]"],
+    [class~="bg-[#f9fbf5]"],
+    [class~="bg-[#f9fbf8]"],
+    [class~="bg-[#fcfcf8]"],
+    [class~="bg-[#f1f5f2]"],
+    [class~="bg-[#f2f7f2]"],
+    [class~="bg-[#f1f7f0]"],
+    [class~="bg-[#f1f6ef]"],
+    [class~="bg-[#f4f5ec]"],
+    [class~="bg-[#f7f8ee]"],
+    [class~="bg-[#f1f5ef]"],
+    [class~="bg-[#f0f3ee]"],
+    [class~="bg-[#eff4f0]"],
+    [class~="bg-[#eff4ed]"],
+    [class~="bg-[#eef4eb]"],
+    [class~="bg-[#eef5eb]"],
+    [class~="bg-[#edf2ee]"],
+    [class~="bg-[#edf3ec]"],
+    [class~="bg-[#edf3ed]"],
+    [class~="bg-[#edf5ed]"],
+    [class~="bg-[#edf0e2]"]
+  ) {
+  background-color: var(--shop-bg);
+}
+:root[data-theme="dark"]
+  :is(
+    [class~="bg-slate-100"],
+    [class~="bg-[#dcebe0]"],
+    [class~="bg-[#e0e8e0]"],
+    [class~="bg-[#e2efe3]"],
+    [class~="bg-[#e4efe6]"],
+    [class~="bg-[#e6efdf]"],
+    [class~="bg-[#e8f1e8]"],
+    [class~="bg-[#eaf2eb]"],
+    [class~="bg-[#eaf3eb]"]
+  ) {
+  background-color: var(--shop-raised);
+}
+:root[data-theme="dark"]
+  :is(
+    [class~="text-slate-950"],
+    [class~="text-slate-900"],
+    [class~="text-slate-800"],
+    [class~="text-slate-700"]
+  ) {
+  color: var(--shop-text);
+}
+:root[data-theme="dark"]
+  :is(
+    [class~="text-slate-500"],
+    [class~="text-slate-600"],
+    [class~="text-[#3f5850]"],
+    [class~="text-[#465b53]"],
+    [class~="text-[#486358]"],
+    [class~="text-[#4f6458]"],
+    [class~="text-[#50625a]"],
+    [class~="text-[#52665b]"],
+    [class~="text-[#52675c]"],
+    [class~="text-[#527064]"]
+  ) {
+  color: var(--shop-muted);
+}
+:root[data-theme="dark"]
+  :is(
+    [class~="text-[#12342b]"],
+    [class~="text-[#152b24]"],
+    [class~="text-[#172725]"],
+    [class~="text-[#173f34]"],
+    [class~="text-[#17463a]"],
+    [class~="text-[#183b31]"],
+    [class~="text-[#183e34]"],
+    [class~="text-[#193c31]"],
+    [class~="text-[#193d33]"],
+    [class~="text-[#193e32]"],
+    [class~="text-[#1b362d]"],
+    [class~="text-[#1b3d35]"],
+    [class~="text-[#20473a]"],
+    [class~="text-[#245147]"],
+    [class~="text-[#255647]"],
+    [class~="text-[#255649]"],
+    [class~="text-[#285548]"],
+    [class~="text-[#306253]"],
+    [class~="text-[#356254]"],
+    [class~="text-[#36594c]"],
+    [class~="text-[#477358]"]
+  ) {
+  color: var(--shop-text);
+}
+:root[data-theme="dark"]
+  :is(
+    [class~="border-slate-100"],
+    [class~="border-slate-200"],
+    [class~="border-slate-300"],
+    [class~="border-[#b9c6bc]"],
+    [class~="border-[#c6d3cb]"],
+    [class~="border-[#c6d6cb]"],
+    [class~="border-[#cbd9ce]"],
+    [class~="border-[#cbdacf]"],
+    [class~="border-[#cddad1]"],
+    [class~="border-[#cfdfd3]"],
+    [class~="border-[#d4e0d5]"],
+    [class~="border-[#d7e4da]"],
+    [class~="border-[#d8e5db]"],
+    [class~="border-[#dbe4de]"],
+    [class~="border-[#dbe5dc]"],
+    [class~="border-[#dbe6dc]"],
+    [class~="border-[#dbe6dd]"],
+    [class~="border-[#dce5da]"],
+    [class~="border-[#dce6dc]"],
+    [class~="border-[#dce6dd]"],
+    [class~="border-[#dce8dd]"],
+    [class~="border-[#deded5]"],
+    [class~="border-[#dfe7df]"],
+    [class~="border-[#e0e8e0]"],
+    [class~="border-[#e2ebe2]"],
+    [class~="border-[#e4e9e1]"],
+    [class~="border-[#e5e5dd]"]
+  ) {
+  border-color: var(--shop-border);
+}
+:root[data-theme="dark"]
+  :is([class~="divide-slate-200"], [class~="divide-[#e3ebe5]"], [class~="divide-[#eaf0ea]"])
+  > :not(:last-child) {
+  border-color: var(--shop-border);
+}
+:root[data-theme="dark"]
+  :is(
+    [class~="hover:bg-[#e2efe3]"],
+    [class~="hover:bg-[#e4efe6]"],
+    [class~="hover:bg-[#e8f1e8]"],
+    [class~="hover:bg-[#eaf2eb]"],
+    [class~="hover:bg-[#edf0e2]"],
+    [class~="hover:bg-[#edf3ec]"],
+    [class~="hover:bg-[#edf3ed]"],
+    [class~="hover:bg-[#edf5ed]"],
+    [class~="hover:bg-[#eef4eb]"],
+    [class~="hover:bg-[#eff4ed]"],
+    [class~="hover:bg-[#f1f5ef]"],
+    [class~="hover:bg-[#f1f6ef]"],
+    [class~="hover:bg-[#f2f3ed]"],
+    [class~="hover:bg-[#f4f5ec]"],
+    [class~="hover:bg-[#f4f8f5]"],
+    [class~="hover:bg-[#f7f8ee]"],
+    [class~="hover:bg-slate-100"],
+    [class~="hover:bg-slate-50"]
+  ):hover {
+  background-color: var(--shop-raised);
+}
+
+:root[data-theme="dark"]
+  :is(
+    [class~="bg-[#dce9c6]"],
+    [class~="bg-[#dfefbf]"],
+    [class~="bg-[#e2efad]"],
+    [class~="bg-[#d3e592]"],
+    [class~="bg-[#f0f8dc]"],
+    [class~="bg-[#e7ebd6]"]
+  ) {
+  background-color: var(--shop-accent);
+  color: #151917;
+}
+:root[data-theme="dark"] :is([class~="hover:bg-[#d3e592]"], [class~="hover:bg-[#f0f8dc]"]):hover {
+  background-color: #d2d7d5;
+}
+:root[data-theme="dark"] :is([class~="bg-emerald-50"], [class~="bg-emerald-100"]) {
+  background-color: #233d31;
+}
+:root[data-theme="dark"] :is([class~="bg-amber-50"], [class~="bg-amber-100"]) {
+  background-color: #49391e;
+}
+:root[data-theme="dark"] :is([class~="bg-rose-50"], [class~="bg-rose-100"], [class~="bg-red-50"]) {
+  background-color: #48282d;
+}
+:root[data-theme="dark"] :is([class~="bg-blue-50"], [class~="bg-blue-100"]) {
+  background-color: #23384b;
+}
+:root[data-theme="dark"] [class~="has-checked:bg-blue-50"]:has(:checked) {
+  background-color: #1b2c3d;
+}
+:root[data-theme="dark"] [class~="has-checked:border-blue-700"]:has(:checked) {
+  border-color: #8ab3d9;
+}
+:root[data-theme="dark"]
+  :is(
+    [class~="text-emerald-800"],
+    [class~="text-emerald-900"],
+    [class~="text-green-700"],
+    [class~="text-green-800"]
+  ) {
+  color: #a8e7ba;
+}
+:root[data-theme="dark"]
+  :is([class~="text-amber-800"], [class~="text-amber-900"], [class~="text-amber-950"]) {
+  color: #f6d598;
+}
+:root[data-theme="dark"]
+  :is(
+    [class~="text-rose-700"],
+    [class~="text-rose-800"],
+    [class~="text-rose-900"],
+    [class~="text-rose-950"],
+    [class~="text-red-600"],
+    [class~="text-red-700"],
+    [class~="text-red-800"]
+  ) {
+  color: #ffb7b8;
+}
+:root[data-theme="dark"]
+  :is(
+    [class~="text-blue-700"],
+    [class~="text-blue-800"],
+    [class~="text-blue-900"],
+    [class~="text-blue-950"]
+  ) {
+  color: #a7ccff;
+}
+:root[data-theme="dark"] :is(input, select, textarea) {
+  color: var(--shop-text);
+}
+:root[data-theme="dark"] :is(input, textarea)::placeholder {
+  color: #a1a5ad;
+}
+:root[data-theme="dark"] select option {
+  background-color: var(--shop-surface);
+}
+:root[data-theme="dark"] dialog:not([class~="bg-white"]) {
+  background-color: var(--shop-surface);
+  color: var(--shop-text);
+}
+:root[data-theme="dark"] [class~="from-white"] {
+  --tw-gradient-from: var(--shop-surface);
+}
+:root[data-theme="dark"] [class~="to-[#eef5eb]"] {
+  --tw-gradient-to: var(--shop-raised);
+}
+
+:root[data-theme="dark"] [aria-label="Featured product controls"] button {
+  color: #e8eaf0;
+  background-color: #32363eaa;
+  border-color: #777b85;
+}
+
+:root[data-theme="dark"] [aria-label="Featured recommendations"] {
+  background-image: radial-gradient(ellipse at center, #696d75 0%, #444850 50%, #25282e 100%);
+}
+
+:root[data-theme="dark"] [aria-label="Featured recommendations"] [class~="text-[#254f3f]/45"] {
+  color: #e2e4e777;
+}
+
+:root[data-theme="dark"] :is([class~="from-[#102b25]"], [class~="from-[#173d57]"]) {
+  --tw-gradient-from: #23262c;
+}
+:root[data-theme="dark"] [class~="via-[#194035]"] {
+  --tw-gradient-via: #2c3036;
+}
+:root[data-theme="dark"] [class~="to-[#2d5b47]"] {
+  --tw-gradient-to: #34373e;
+}
+
+/* Solid surfaces keep section text contrast measurable by accessibility tools. */
+:root[data-theme="dark"]
+  section:is([class~="rounded-xl"], [class~="rounded-2xl"]):has(:is(h2, h3)) {
+  border-top-color: #496456;
+  background-color: #19201e;
+}
+
+:root[data-theme="dark"]
+  :is(section > h2, section[aria-labelledby] h2[id], section h3[id], section[aria-label] > h3) {
+  color: #b6d2bd;
+}
