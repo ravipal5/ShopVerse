@@ -105,7 +105,7 @@ function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-12">
+    <main className="min-h-screen bg-slate-50 px-4 py-12">
       <div className="mx-auto max-w-md rounded-2xl bg-white p-8 shadow-lg">
         <Link to="/" className="inline-flex items-center gap-2 text-2xl font-bold text-[#12342b]">
           <ShopVerseLogo /> ShopVerse
@@ -121,6 +121,7 @@ function Login() {
         )}
 
         <div
+          role="group"
           aria-label="Sign-in method"
           className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
         >
@@ -147,7 +148,7 @@ function Login() {
             Login with OTP
           </button>
         </div>
-        <div aria-label="Sign-in contact" className="mt-4 flex gap-4 text-sm">
+        <div role="radiogroup" aria-label="Sign-in contact" className="mt-4 flex gap-4 text-sm">
           <label className="flex items-center gap-2">
             <input
               type="radio"
@@ -264,7 +265,7 @@ function Login() {
           </Link>
         </p>
       </div>
-    </div>
+    </main>
   );
 }
 

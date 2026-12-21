@@ -9,6 +9,13 @@ ShopVerse is an e-commerce storefront with personalized recommendations, a shopp
 - **Save products for later.** Guest carts and wishlists are saved in the browser and merge with the account when the customer signs in. Cart quantities are checked against stock.
 - **Check out and track orders.** Choose a saved delivery address or add a new one. View order details, shipment updates, and eligible invoices. Orders can be cancelled while their fulfilment and payment status permits it.
 - **Manage an account.** Customers can update verified contact details, change or recover a password, and save address, payment, and notification preferences.
+- **Choose a display theme.** Use the sun or moon icon to switch between light mode and charcoal dark mode. The selection is saved in the browser and applies across storefront, assistant, account, checkout, and administration pages.
+
+### Accessibility
+
+The storefront uses semantic headings and landmarks, accessible control names, keyboard-operable navigation and scrollable tables, and high-contrast text in both themes. Icon-only controls have accessible names. Section accents in dark mode use solid colors so text contrast can be evaluated consistently.
+
+A local browser audit used axe-core 4.11.3 with all 104 available rules, including `p-as-heading`, experimental rules, and enhanced contrast. Across 47 page and form states in both themes at desktop and mobile widths (188 checks), the final scan found zero automated violations. The lowest calculated contrast among 46 review items was 7.61:1. Responsive and collapsed content produced manual-review flags, and the audit used sample customer and administrator responses for authenticated screens. Full WCAG conformance assessment requires further manual testing.
 
 ## Recommendations and AI Assistant
 
@@ -171,7 +178,7 @@ Create separate React and Spring Boot projects in Sentry to see storefront and A
 
 Optionally set `VITE_SENTRY_ENVIRONMENT` and `SHOPVERSE_SENTRY_ENVIRONMENT` to distinguish staging from production. The integrations strip request data, user fields, breadcrumbs, and raw exception messages before sending error events. Checkout and cart reporting use operation labels. Tracing and session replay are disabled.
 
-The [GitHub Actions workflow](.github/workflows/shopverse.yml) runs for pull requests into `main`, pushes to `main`, version tags, and manual runs. The backend job runs the Maven tests against an isolated PostgreSQL 17 service, packages the Java 21 application, and checks that the packaged API starts. The frontend job installs from the npm lockfile, runs ESLint and the cart and checkout tests, and builds the storefront.
+The [GitHub Actions workflow](.github/workflows/shopverse.yml) runs for pull requests into `main`, pushes to `main`, version tags, and manual runs. The backend job runs the Maven tests against an isolated PostgreSQL 17 service, packages the Java 21 application, checks that the packaged API starts, and runs the Chromium browser tests. The frontend job installs from the npm lockfile, runs ESLint, formatting checks, the frontend test suite, and builds the storefront.
 
 ### Manual pull request merges
 
@@ -191,7 +198,7 @@ Run `node frontend/scripts/evaluate-homepage.mjs` from the repository root with 
 
 - Run `npm.cmd run lint`, `npm.cmd test`, and `npm.cmd run build` from `frontend`. The frontend tests use a simulated browser and mock API calls, so they can run without the backend or PostgreSQL.
 - CI checks changed frontend source and configuration files with Prettier and changed Java files with Spotless. Both checks use the same fixed adoption baseline to avoid a repository-wide reformat. From `frontend`, run `npm.cmd run format:check` or `npm.cmd run format`. From `backend`, run `.\mvnw.cmd spotless:check` or `.\mvnw.cmd spotless:apply`. The baseline commit must be available in your Git checkout.
-- The Chromium cart-to-order test runs in the backend CI job using the packaged API and a seeded test database. To run it locally, start the API with a dedicated test database and the `catalog-seed` profile, leave port 5173 free, then run `npx.cmd playwright install chromium` and `npm.cmd run test:e2e` from `frontend`. The test creates a shopper and places a cash-on-delivery order in that database.
+- The Chromium tests run the cart-to-order flow, login and registration navigation, catalog recovery, assistant navigation, and persistent theme selection in the backend CI job using the packaged API and a seeded test database. To run them locally, start the API with a dedicated test database and the `catalog-seed` profile, leave port 5173 free, then run `npx.cmd playwright install chromium` and `npm.cmd run test:e2e` from `frontend`. The order test creates a shopper and places a cash-on-delivery order in that database.
 - CI runs `npm audit --audit-level=moderate` against the frontend lockfile and scans the resolved Maven dependency inventory, including test dependencies, with OSV-Scanner. [Dependabot](.github/dependabot.yml) checks npm, Maven, and GitHub Actions for updates weekly.
 - Review backend dependency changes in the versioned [Maven dependency tree](backend/maven-dependencies.txt). It records direct and transitive dependencies and their scopes, including test dependencies. After a Maven dependency change, regenerate it from `backend` and include the diff in the same pull request. CI compares the snapshot with a freshly resolved tree. Maven continues to resolve dependencies from the POM.
 
@@ -222,4 +229,4 @@ Reproduce the benchmark with `.\mvnw.cmd -Dtest=HomepageRankingBenchmarkTest tes
 | Storefront | React, TypeScript, Vite, Tailwind CSS |
 | Backend | Java 21, Spring Boot, Spring Security, Spring Data JPA |
 | Data | PostgreSQL, Docker Compose |
-| Integrations | Gemini, Razorpay Test Mode, Resend, Twilio |
+| Integrations | Gemini, Razorpay Test Mode, Brevo or Resend, Message Central VerifyNow, 2Factor or Twilio, Sentry |
