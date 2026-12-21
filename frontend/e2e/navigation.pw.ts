@@ -16,9 +16,11 @@ test("an unregistered email opens the registration page with the email prefilled
 });
 
 test("the homepage recovers after a failed catalog request", async ({ page }) => {
-  await page.route("http://localhost:8080/api/products", (route) => route.abort(), { times: 1 });
+  const catalogUrl = "http://localhost:8080/api/products";
+  await page.route(catalogUrl, (route) => route.abort());
   await page.goto("/");
   await expect(page.getByRole("alert")).toContainText("Products could not be loaded");
+  await page.unroute(catalogUrl);
   await page.getByRole("button", { name: "Retry loading products" }).click();
   await expect(page.getByRole("button", { name: "Ask AI Assistant" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
