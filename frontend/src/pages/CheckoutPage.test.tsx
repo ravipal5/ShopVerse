@@ -98,7 +98,7 @@ it("disables COD above ₹30,000 and requires a valid demo UPI number", async ()
   expect(field.checkValidity()).toBe(false);
   fireEvent.change(field, { target: { value: "12345" } });
   expect(field.validity.patternMismatch).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "Simulate payment and place order" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pay and place order" }));
   expect(fetchMock).not.toHaveBeenCalled();
   fireEvent.change(field, { target: { value: "9876543210" } });
   expect(field.checkValidity()).toBe(true);
