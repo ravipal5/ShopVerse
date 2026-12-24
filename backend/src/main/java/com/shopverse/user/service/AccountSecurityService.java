@@ -1,6 +1,7 @@
 package com.shopverse.user.service;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.shopverse.user.dto.RegisterRequest;
 import com.shopverse.user.entity.AccountOtp;
 import com.shopverse.user.entity.AccountOtp.Purpose;
 import com.shopverse.user.entity.User;
@@ -22,6 +23,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +35,7 @@ public class AccountSecurityService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String INVALID_CODE = "The code is incorrect, expired, or already used.";
 
+    private final JdbcTemplate db;
     private final UserRepository users;
     private final AccountOtpRepository codes;
     private final PasswordEncoder passwords;
@@ -40,18 +44,118 @@ public class AccountSecurityService {
     private final byte[] secret;
 
     public AccountSecurityService(
+            JdbcTemplate db,
             UserRepository users,
             AccountOtpRepository codes,
             PasswordEncoder passwords,
             OtpDelivery delivery,
             ApplicationEventPublisher events,
             @Value("${SHOPVERSE_OTP_SECRET:}") String secret) {
+        this.db = db;
         this.users = users;
         this.codes = codes;
         this.passwords = passwords;
         this.delivery = delivery;
         this.events = events;
         this.secret = delivery.isDemoMode() ? RANDOM.generateSeed(32) : secret.getBytes(StandardCharsets.UTF_8);
+    }
+
+    // A signup challenge has no user or session until the SMS code succeeds.
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public Challenge requestRegistration(RegisterRequest request, String mobile) {
+        String email = request.getEmail().strip().toLowerCase(Locale.ROOT);
+        if (request.getPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password exceeds 72 bytes.");
+        }
+        if (users.existsByEmailIgnoreCase(email) || users.existsByMobile(mobile)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Email or mobile already registered. Please sign in.");
+        }
+        if (!available(Channel.SMS)) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "SMS verification is unavailable. Please try again later.");
+        }
+        UUID id = UUID.randomUUID();
+        String code = generateCode();
+        int accepted = db.update(
+                """
+                INSERT INTO registration_otps AS prior
+                    (mobile, challenge, code_digest, full_name, email, password_hash, issued, window_start, sends, attempts)
+                VALUES (?, ?, ?, ?, ?, ?, now(), now(), 1, 5)
+                ON CONFLICT (mobile) DO UPDATE SET
+                    challenge = excluded.challenge, code_digest = excluded.code_digest, remote_id = null,
+                    full_name = excluded.full_name, email = excluded.email, password_hash = excluded.password_hash,
+                    issued = now(), attempts = 5,
+                    window_start = CASE WHEN prior.window_start <= now() - interval '1 hour' THEN now() ELSE prior.window_start END,
+                    sends = CASE WHEN prior.window_start <= now() - interval '1 hour' THEN 1 ELSE prior.sends + 1 END
+                WHERE prior.issued <= now() - interval '60 seconds'
+                    AND (prior.sends < 3 OR prior.window_start <= now() - interval '1 hour')
+                """,
+                mobile,
+                id,
+                digest(id, code),
+                request.getFullName().strip(),
+                email,
+                passwords.encode(request.getPassword()));
+        if (accepted == 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Please wait before requesting another SMS. Limit: three codes per hour.");
+        }
+        if (delivery.isDemoMode()) return new Challenge(id, code, Channel.SMS);
+        try {
+            if (delivery.usesMessageCentral(Channel.SMS)) {
+                String remoteId = delivery.startMessageCentralVerification(mobile);
+                db.update(
+                        "UPDATE registration_otps SET remote_id = ?, code_digest = NULL WHERE challenge = ?",
+                        remoteId,
+                        id);
+            } else {
+                delivery.deliver(new OtpDelivery.Message(Channel.SMS, mobile, code));
+            }
+        } catch (ResponseStatusException failure) {
+            db.update("UPDATE registration_otps SET attempts = 0, code_digest = NULL WHERE challenge = ?", id);
+            throw failure;
+        }
+        return new Challenge(id, null, Channel.SMS);
+    }
+
+    @Transactional(noRollbackFor = InvalidCode.class)
+    public AccountPrincipal confirmRegistration(UUID id, String code) {
+        var pending = db.queryForList("""
+                UPDATE registration_otps SET attempts = attempts - 1
+                WHERE challenge = ? AND attempts > 0 AND issued > now() - interval '10 minutes'
+                RETURNING mobile, full_name, email, password_hash, code_digest, remote_id
+                """, id);
+        if (pending.isEmpty() || !available(Channel.SMS)) throw new InvalidCode();
+        var row = pending.getFirst();
+        String remoteId = (String) row.get("remote_id");
+        boolean valid = remoteId != null
+                ? delivery.verifyMessageCentralCode(remoteId, code)
+                : row.get("code_digest") instanceof String expected
+                        && MessageDigest.isEqual(
+                                digest(id, code).getBytes(StandardCharsets.US_ASCII),
+                                expected.getBytes(StandardCharsets.US_ASCII));
+        if (!valid) throw new InvalidCode();
+        var user = new User();
+        user.setEmail((String) row.get("email"));
+        user.setFullName((String) row.get("full_name"));
+        user.setPasswordHash((String) row.get("password_hash"));
+        user.setMobile((String) row.get("mobile"));
+        user.markMobileVerified();
+        try {
+            users.saveAndFlush(user);
+        } catch (DataIntegrityViolationException conflict) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Email or mobile already registered. Please sign in.");
+        }
+        db.update("DELETE FROM registration_otps WHERE challenge = ?", id);
+        return new AccountPrincipal(user);
+    }
+
+    @Scheduled(fixedDelay = 600000)
+    public void clearExpiredRegistrations() {
+        db.update("DELETE FROM registration_otps WHERE issued < now() - interval '1 hour'");
     }
 
     @Transactional(readOnly = true)

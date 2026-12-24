@@ -103,6 +103,8 @@ Set backend variables in the terminal that starts Spring Boot. The repository in
 | Hosted test payments | Set `SHOPVERSE_RAZORPAY_KEY_ID` and `SHOPVERSE_RAZORPAY_KEY_SECRET` to Razorpay Test Mode values. Set `SHOPVERSE_RAZORPAY_WEBHOOK_SECRET` if using the payment-link webhook. |
 | Checkout simulation | Set `SHOPVERSE_PAYMENT_SIMULATION_ENABLED=true` for local card, UPI, and QR approval flows. |
 
+Public registration requires a ten-digit Indian mobile number and an SMS code. The storefront sends the signup details to `POST /api/auth/register/request`, then submits the challenge ID and six-digit code to `POST /api/auth/register`. Only successful verification creates a customer and starts a session. Configure an SMS provider before enabling signups. Each code lasts ten minutes and allows five attempts. A mobile number can request three codes per hour with at least one minute between requests.
+
 ### Free email OTP with Brevo
 
 Create a free Brevo account, register and verify a sender email, and generate an API key under **SMTP & API → API keys**. Brevo's free email plan includes up to 300 sends per day. [Brevo free plan](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) · [API authentication](https://developers.brevo.com/docs/api-key-authentication)

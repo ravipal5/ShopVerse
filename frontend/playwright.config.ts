@@ -14,7 +14,7 @@ export default defineConfig({
       ? [
           {
             command:
-              "java -jar ../backend/target/shopverse-backend.jar --spring.profiles.active=catalog-seed",
+              "java -jar ../backend/target/shopverse-backend.jar --spring.profiles.active=dev,catalog-seed --server.address=127.0.0.1 --SHOPVERSE_OTP_DEMO=true",
             url: "http://localhost:8080/api/health",
             timeout: 60_000,
           },

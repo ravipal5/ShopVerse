@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 const api = "http://localhost:8080/api";
@@ -7,6 +7,7 @@ const productName = "American Football";
 test("a shopper places a cash-on-delivery order from the cart", async ({ page }) => {
   const account = {
     fullName: "Browser Test Shopper",
+    mobile: String(randomInt(9000000000, 10000000000)),
     email: `shopverse-e2e-${randomUUID()}@gmail.com`,
     password: "BrowserTest7!Shop",
   };
@@ -14,10 +15,14 @@ test("a shopper places a cash-on-delivery order from the cart", async ({ page })
   await expect(csrf).toBeOK();
   const { token } = await csrf.json();
   const headers = { "X-XSRF-TOKEN": token };
-  await expect(await page.request.post(`${api}/auth/register`, { headers, data: account })).toBeOK();
-  await expect(await page.request.post(`${api}/auth/login`, {
-    headers, data: { email: account.email, password: account.password },
-  })).toBeOK();
+  const signup = await page.request.post(`${api}/auth/register/request`, { headers, data: account });
+  await expect(signup).toBeOK();
+  const { challengeId, demoCode } = await signup.json();
+  expect(demoCode).toMatch(/^[0-9]{6}$/);
+  const confirmed = await page.request.post(`${api}/auth/register`, {
+    headers, data: { challengeId, code: demoCode },
+  });
+  await expect(confirmed).toBeOK();
 
   // The catalog seeder finishes asynchronously with respect to the health endpoint.
   let productId: number | undefined;

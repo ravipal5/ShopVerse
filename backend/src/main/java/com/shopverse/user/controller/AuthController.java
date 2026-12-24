@@ -5,14 +5,12 @@ import com.shopverse.user.dto.ContactRules;
 import com.shopverse.user.dto.LoginRequest;
 import com.shopverse.user.dto.LoginResponse;
 import com.shopverse.user.dto.RegisterRequest;
-import com.shopverse.user.dto.RegisterResponse;
 import com.shopverse.user.entity.User;
 import com.shopverse.user.repository.UserRepository;
 import com.shopverse.user.service.AccountPresence;
 import com.shopverse.user.service.AccountPrincipal;
 import com.shopverse.user.service.AccountSecurityService;
 import com.shopverse.user.service.AccountSecurityService.Challenge;
-import com.shopverse.user.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -43,7 +41,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    private final UserService userService;
     private final UserRepository userRepository;
     private final AuthenticationManager authenticationManager;
     private final AccountSecurityService accountSecurity;
@@ -53,31 +50,47 @@ public class AuthController {
             new HttpSessionSecurityContextRepository();
 
     public AuthController(
-            UserService userService,
             UserRepository userRepository,
             AuthenticationManager authenticationManager,
             AccountSecurityService accountSecurity,
             AccountPresence presence) {
-        this.userService = userService;
         this.userRepository = userRepository;
         this.authenticationManager = authenticationManager;
         this.accountSecurity = accountSecurity;
         this.presence = presence;
     }
 
-    @PostMapping("/register")
-    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
-        try {
-            User user = userService.registerUser(request);
+    public static class SignupRequest extends RegisterRequest {
+        @NotBlank
+        @Pattern(regexp = ContactRules.MOBILE, message = ContactRules.MOBILE_MESSAGE)
+        private String mobile;
 
-            RegisterResponse response =
-                    new RegisterResponse(user.getId(), user.getFullName(), user.getEmail(), user.getCreatedAt());
-
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
-
-        } catch (IllegalArgumentException exception) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", exception.getMessage()));
+        public String getMobile() {
+            return mobile;
         }
+
+        public void setMobile(String mobile) {
+            this.mobile = mobile;
+        }
+    }
+
+    @PostMapping("/register/request")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Challenge startRegistration(@Valid @RequestBody SignupRequest request) {
+        return accountSecurity.requestRegistration(request, ContactRules.indianNumber(request.getMobile()));
+    }
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public LoginResponse register(
+            @Valid @RequestBody MobileLoginConfirmation confirmation,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        var principal = accountSecurity.confirmRegistration(confirmation.challengeId(), confirmation.code());
+        principal.eraseCredentials();
+        var authentication =
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
+        return openSession(authentication, request, response);
     }
 
     @PostMapping("/login")

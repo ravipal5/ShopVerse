@@ -63,6 +63,74 @@ class AccountSecurityTests {
     @MockitoBean
     private OtpDelivery delivery;
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private com.shopverse.user.dto.RegisterRequest signupData() {
+        var data = new com.shopverse.user.dto.RegisterRequest();
+        data.setEmail(UUID.randomUUID() + "@gmail.com");
+        data.setFullName("Pending Shopper");
+        data.setPassword(OLD_PASSWORD);
+        return data;
+    }
+
+    @Test
+    void signupCreatesOnlyAfterVerificationAndPreventsReplays() {
+        var data = signupData();
+        String mobile = "+919101222347";
+        when(delivery.isDemoMode()).thenReturn(true);
+        var challenge = security.requestRegistration(data, mobile);
+        assertEquals(Channel.SMS, challenge.deliveryChannel());
+        assertFalse(users.existsByEmailIgnoreCase(data.getEmail()));
+        assertFalse(users.existsByMobile(mobile));
+        assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> security.requestRegistration(data, mobile));
+        var wrong = challenge.demoCode().equals("123456") ? "654321" : "123456";
+        assertThrows(
+                AccountSecurityService.InvalidCode.class,
+                () -> security.confirmRegistration(challenge.challengeId(), wrong));
+        assertFalse(users.existsByMobile(mobile));
+        var principal = security.confirmRegistration(challenge.challengeId(), challenge.demoCode());
+        var account = users.findById(principal.accountId()).orElseThrow();
+        assertTrue(account.isMobileVerified());
+        assertEquals(mobile, account.getMobile());
+        assertTrue(passwords.matches(OLD_PASSWORD, account.getPasswordHash()));
+        assertThrows(
+                AccountSecurityService.InvalidCode.class,
+                () -> security.confirmRegistration(challenge.challengeId(), challenge.demoCode()));
+    }
+
+    @Test
+    void signupRequiresSmsAndLimitsIncorrectAttemptsAndExpiry() {
+        var data = signupData();
+        String mobile = "+919101222348";
+        when(delivery.available(Channel.SMS)).thenReturn(false);
+        assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> security.requestRegistration(data, mobile));
+        when(delivery.available(Channel.SMS)).thenReturn(true);
+        when(delivery.isDemoMode()).thenReturn(true);
+        var challenge = security.requestRegistration(data, mobile);
+        var wrong = challenge.demoCode().equals("123456") ? "654321" : "123456";
+        for (int i = 0; i < 5; i++) {
+            assertThrows(
+                    AccountSecurityService.InvalidCode.class,
+                    () -> security.confirmRegistration(challenge.challengeId(), wrong));
+        }
+        assertThrows(
+                AccountSecurityService.InvalidCode.class,
+                () -> security.confirmRegistration(challenge.challengeId(), challenge.demoCode()));
+        var expired = security.requestRegistration(data, "+919101222349");
+        jdbc.update(
+                "UPDATE registration_otps SET issued = now() - interval '11 minutes' WHERE challenge = ?",
+                expired.challengeId());
+        assertThrows(
+                AccountSecurityService.InvalidCode.class,
+                () -> security.confirmRegistration(expired.challengeId(), expired.demoCode()));
+        assertFalse(users.existsByEmailIgnoreCase(data.getEmail()));
+    }
+
     @BeforeEach
     void configureFakeDelivery() {
         when(delivery.available(any(Channel.class))).thenReturn(true);

@@ -127,51 +127,48 @@ it("redirects an unknown mobile to registration and preserves the mobile", async
   expect(screen.getByLabelText(/Mobile number/)).toHaveProperty("value", mobile);
 });
 
-it("validates signup and links the optional mobile number with a verification code", async () => {
+it("requires SMS verification before creating an account and opening a session", async () => {
   openAccountFlow("/register", ({ path }) => {
-    if (path === "/api/auth/register") return Response.json(shopper, { status: 201 });
-    if (path === "/api/auth/login") {
+    if (path === "/api/auth/register/request") return Response.json(challenge, { status: 202 });
+    if (path === "/api/auth/register") {
       signedIn = true;
-      return Response.json(shopper);
+      return Response.json(shopper, { status: 201 });
     }
-    if (path === "/api/account/security/mobile/request") return Response.json(challenge);
-    if (path === "/api/account/security/mobile/confirm") return new Response(null, { status: 204 });
     throw new Error(`Unexpected request: ${path}`);
   });
   fill("Full name", shopper.fullName);
+  expect(screen.getByLabelText<HTMLInputElement>(/mobile number/i).required).toBe(true);
+  fill(/mobile number/i, mobile);
   fill("Email address", "shopper@example.com");
   fill("Password", password);
   fill("Confirm password", "WrongConfirmation9!");
-  submit("Create account");
+  submit("Send SMS code");
   expect(requests).toEqual([]);
   expect(screen.getByLabelText<HTMLInputElement>("Email address").validity.patternMismatch).toBe(
     true,
   );
 
   fill("Email address", shopper.email);
-  submit("Create account");
+  submit("Send SMS code");
   expect(screen.getByRole("alert").textContent).toBe("Passwords do not match.");
   expect(requests).toEqual([]);
   fill("Confirm password", password);
   fill(/mobile number/i, `abc${mobile}111`);
   expect(screen.getByLabelText<HTMLInputElement>(/mobile number/i).value).toBe(mobile);
-  submit("Create account");
+  submit("Send SMS code");
 
   const dialog = within(await screen.findByRole("dialog", { name: "Verify your mobile number" }));
+  expect(signedIn).toBe(false);
+  expect(requests).toHaveLength(1);
   fill("Verification code", demoCode, dialog);
-  submit("Verify mobile", dialog);
+  submit("Verify and create account", dialog);
   expect(await screen.findByRole("heading", { name: `Profile for ${shopper.email}` })).toBeTruthy();
   expect(requests).toEqual([
     {
-      path: "/api/auth/register",
-      body: { fullName: shopper.fullName, email: shopper.email, password },
+      path: "/api/auth/register/request",
+      body: { fullName: shopper.fullName, email: shopper.email, mobile, password },
     },
-    { path: "/api/auth/login", body: { email: shopper.email, password } },
-    { path: "/api/account/security/mobile/request", body: { mobile, password } },
-    {
-      path: "/api/account/security/mobile/confirm",
-      body: { challengeId: challenge.challengeId, code: demoCode },
-    },
+    { path: "/api/auth/register", body: { challengeId: challenge.challengeId, code: demoCode } },
   ]);
 });
 

@@ -191,7 +191,13 @@ public class OtpDelivery {
     @TransactionalEventListener
     public void deliverAfterCommit(Message message) {
         try {
-            executor.execute(() -> deliver(message));
+            executor.execute(() -> {
+                try {
+                    deliver(message);
+                } catch (ResponseStatusException ex) {
+                    log.warn("ShopVerse OTP delivery failed on channel {}", message.channel());
+                }
+            });
         } catch (RejectedExecutionException exception) {
             log.warn("OTP delivery queue is full or unavailable");
         }
@@ -202,7 +208,7 @@ public class OtpDelivery {
         executor.shutdownNow();
     }
 
-    private void deliver(Message message) {
+    public void deliver(Message message) {
         String text = "Your ShopVerse verification code is " + message.code()
                 + ". It expires in 10 minutes. If you did not request this code, ignore this message.";
         try {
@@ -240,14 +246,18 @@ public class OtpDelivery {
             } else if (twoFactorAvailable) {
                 var request = twoFactor.post();
                 var delivery = twoFactorTemplate.isEmpty()
-                        ? request.uri("/API/V1/{key}/SMS/{mobile}/{code}", twoFactorKey, message.recipient(), message.code())
-                        : request.uri("/API/V1/{key}/SMS/{mobile}/{code}/{template}",
-                                twoFactorKey, message.recipient(), message.code(), twoFactorTemplate);
-                var response = delivery
-                        .retrieve()
-                        .body(TwoFactorResponse.class);
+                        ? request.uri(
+                                "/API/V1/{key}/SMS/{mobile}/{code}", twoFactorKey, message.recipient(), message.code())
+                        : request.uri(
+                                "/API/V1/{key}/SMS/{mobile}/{code}/{template}",
+                                twoFactorKey,
+                                message.recipient(),
+                                message.code(),
+                                twoFactorTemplate);
+                var response = delivery.retrieve().body(TwoFactorResponse.class);
                 if (response == null || !"Success".equalsIgnoreCase(response.status())) {
-                    log.warn("ShopVerse SMS OTP delivery rejected by 2Factor");
+                    throw new ResponseStatusException(
+                            HttpStatus.SERVICE_UNAVAILABLE, "SMS provider rejected the request. Please retry later.");
                 }
             } else {
                 var form = new LinkedMultiValueMap<String, String>();
@@ -262,7 +272,8 @@ public class OtpDelivery {
                         .toBodilessEntity();
             }
         } catch (RestClientException exception) {
-            log.warn("ShopVerse OTP delivery failed on channel {}", message.channel());
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "Unable to send the code. Please try again later.");
         }
     }
 
