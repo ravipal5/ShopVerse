@@ -61,6 +61,7 @@ From the repository root in the backend terminal:
 $env:DB_PASSWORD = (docker compose config --format json | ConvertFrom-Json).services.postgres.environment.POSTGRES_PASSWORD
 $env:JAVA_TOOL_OPTIONS = "-Duser.timezone=UTC"
 $env:SPRING_PROFILES_ACTIVE = "dev"
+$env:SHOPVERSE_PAYMENT_SIMULATION_ENABLED = "true"
 Set-Location backend
 .\mvnw.cmd spring-boot:run
 ```

@@ -718,7 +718,7 @@ function CheckoutPage() {
                   : selectedPayment === "QR_SIMULATION"
                     ? "Generate payment QR"
                     : isSimulatedPayment(selectedPayment)
-                      ? "Simulate payment and place order"
+                      ? "Pay and place order"
                       : selectedPayment === "RAZORPAY_TEST"
                         ? "Continue to test payment"
                         : "Place Order"}

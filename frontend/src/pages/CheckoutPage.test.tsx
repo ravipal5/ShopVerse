@@ -5,18 +5,26 @@ import type { SavedAddress } from "../services/orderService";
 import CheckoutPage from "./CheckoutPage";
 
 const mocks = vi.hoisted(() => ({ getOrderData: vi.fn(), refreshCart: vi.fn() }));
-vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ user: { id: 7, fullName: "Shopper" } }) }));
+vi.mock("../context/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 7, fullName: "Shopper" } }),
+}));
 vi.mock("../context/CartContext", () => ({ useCart: vi.fn() }));
 vi.mock("../services/orderService", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../services/orderService")>(),
+  ...(await importOriginal<typeof import("../services/orderService")>()),
   getOrderData: mocks.getOrderData,
 }));
 
 import { useCart } from "../context/CartContext";
 
 const defaultAddress: SavedAddress = {
-  id: 2, defaultAddress: true, name: "Home recipient", address: "42 Main Road",
-  city: "Mumbai", pincode: "400001", phone: "9876543210", state: "Maharashtra",
+  id: 2,
+  defaultAddress: true,
+  name: "Home recipient",
+  address: "42 Main Road",
+  city: "Mumbai",
+  pincode: "400001",
+  phone: "9876543210",
+  state: "Maharashtra",
 };
 
 function openCheckout(price: number, failFirstLoad = false) {
@@ -26,23 +34,46 @@ function openCheckout(price: number, failFirstLoad = false) {
       failedPaths.add(path);
       throw new TypeError("Failed to fetch");
     }
-    if (path === "/saved-addresses") return [
-      { ...defaultAddress, id: 1, defaultAddress: false, name: "Work recipient", phone: "9123456780" },
-      defaultAddress,
-    ];
+    if (path === "/saved-addresses")
+      return [
+        {
+          ...defaultAddress,
+          id: 1,
+          defaultAddress: false,
+          name: "Work recipient",
+          phone: "9123456780",
+        },
+        defaultAddress,
+      ];
     if (path === "/payment-options") return { simulationEnabled: true, razorpayTestEnabled: false };
     throw new Error(`Unexpected checkout request: ${path}`);
   });
   mocks.refreshCart.mockResolvedValue(true);
   vi.mocked(useCart).mockReturnValue({
-    availableForCheckout: [{
-      product: { id: 10, name: "Headphones", category: "Audio", price, availableQuantity: 5,
-        rating: null, originalPrice: null, image: null },
-      quantity: 1, unitIds: ["unit-10"],
-    }],
-    cart: [], cartLoading: false, cartUnavailable: false,
-    refreshCart: mocks.refreshCart, addToCart: vi.fn(), updateQuantity: vi.fn(),
-    removeFromCart: vi.fn(), flushCart: vi.fn(),
+    availableForCheckout: [
+      {
+        product: {
+          id: 10,
+          name: "Headphones",
+          category: "Audio",
+          price,
+          availableQuantity: 5,
+          rating: null,
+          originalPrice: null,
+          image: null,
+        },
+        quantity: 1,
+        unitIds: ["unit-10"],
+      },
+    ],
+    cart: [],
+    cartLoading: false,
+    cartUnavailable: false,
+    refreshCart: mocks.refreshCart,
+    addToCart: vi.fn(),
+    updateQuantity: vi.fn(),
+    removeFromCart: vi.fn(),
+    flushCart: vi.fn(),
   });
   render(
     <MemoryRouter initialEntries={["/checkout"]}>
@@ -61,7 +92,8 @@ afterEach(() => {
 });
 
 it("uses the default delivery address and phone to place a ₹30,000 COD order", async () => {
-  const fetchMock = vi.fn<typeof fetch>()
+  const fetchMock = vi
+    .fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ token: "test-token" }))
     .mockResolvedValueOnce(Response.json({ id: 42 }, { status: 201 }));
   vi.stubGlobal("fetch", fetchMock);
@@ -70,7 +102,9 @@ it("uses the default delivery address and phone to place a ₹30,000 COD order",
   const address = await screen.findByRole<HTMLInputElement>("radio", { name: /home recipient/i });
   expect(address.checked).toBe(true);
   expect(screen.getByText("Phone: 9876543210")).toBeTruthy();
-  expect(screen.getByRole<HTMLInputElement>("radio", { name: /cash on delivery/i }).checked).toBe(true);
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: /cash on delivery/i }).checked).toBe(
+    true,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Place Order" }));
 
   expect(await screen.findByRole("heading", { name: "Order 42" })).toBeTruthy();
@@ -79,7 +113,9 @@ it("uses the default delivery address and phone to place a ₹30,000 COD order",
   expect(url).toMatch(/\/api\/orders$/);
   expect(request).toMatchObject({ method: "POST", headers: { "X-XSRF-TOKEN": "test-token" } });
   expect(JSON.parse(String(request?.body))).toMatchObject({
-    fullName: defaultAddress.name, address: defaultAddress.address, phone: defaultAddress.phone,
+    fullName: defaultAddress.name,
+    address: defaultAddress.address,
+    phone: defaultAddress.phone,
     paymentMethod: "CASH_ON_DELIVERY",
     items: [{ productId: 10, quantity: 1, cartUnitIds: ["unit-10"] }],
   });
@@ -91,14 +127,18 @@ it("disables COD above ₹30,000 and requires a valid demo UPI number", async ()
   vi.stubGlobal("fetch", fetchMock);
   openCheckout(30_000.01);
 
-  expect(screen.getByRole<HTMLInputElement>("radio", { name: /cash on delivery/i }).disabled).toBe(true);
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Select a payment method" }).disabled).toBe(true);
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: /cash on delivery/i }).disabled).toBe(
+    true,
+  );
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Select a payment method" }).disabled,
+  ).toBe(true);
   fireEvent.click(await screen.findByRole("radio", { name: "UPI (demo)" }));
   const field = screen.getByLabelText<HTMLInputElement>("UPI number");
   expect(field.checkValidity()).toBe(false);
   fireEvent.change(field, { target: { value: "12345" } });
   expect(field.validity.patternMismatch).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "Simulate payment and place order" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pay and place order" }));
   expect(fetchMock).not.toHaveBeenCalled();
   fireEvent.change(field, { target: { value: "9876543210" } });
   expect(field.checkValidity()).toBe(true);
@@ -123,13 +163,16 @@ it("retries saved addresses and payment options after load failures", async () =
 
   fireEvent.click(await screen.findByRole("button", { name: "Retry saved addresses" }));
   fireEvent.click(await screen.findByRole("button", { name: "Retry payment options" }));
-  expect((await screen.findByRole<HTMLInputElement>("radio", { name: /home recipient/i })).checked).toBe(true);
+  expect(
+    (await screen.findByRole<HTMLInputElement>("radio", { name: /home recipient/i })).checked,
+  ).toBe(true);
   expect(await screen.findByRole("radio", { name: "UPI (demo)" })).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("reuses the same order request ID when retrying after a lost response", async () => {
-  const fetchMock = vi.fn<typeof fetch>()
+  const fetchMock = vi
+    .fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ token: "first-token" }))
     .mockRejectedValueOnce(new TypeError("Failed to fetch"))
     .mockResolvedValueOnce(Response.json({ token: "retry-token" }))
@@ -139,7 +182,9 @@ it("reuses the same order request ID when retrying after a lost response", async
 
   await screen.findByRole("radio", { name: /home recipient/i });
   fireEvent.click(screen.getByRole("button", { name: "Place Order" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("We couldn’t confirm your order");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "We couldn’t confirm your order",
+  );
   fireEvent.click(screen.getByRole("button", { name: "Retry order" }));
 
   expect(await screen.findByRole("heading", { name: "Order 42" })).toBeTruthy();
