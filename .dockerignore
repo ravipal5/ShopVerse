@@ -8,5 +8,6 @@ frontend/test-results/
 frontend/playwright-report/
 !backend/
 !backend/pom.xml
+!backend/render-maven-settings.xml
 !backend/src/
 !backend/src/**

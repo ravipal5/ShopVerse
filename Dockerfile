@@ -9,9 +9,13 @@ RUN npm run build
 FROM maven:3.9-eclipse-temurin-21 AS backend
 WORKDIR /build
 COPY backend/pom.xml ./
+COPY backend/render-maven-settings.xml ./
 COPY backend/src/ src/
 COPY --from=storefront /build/dist/ src/main/resources/static/
-RUN mvn -B -ntp -DskipTests package
+# Render's shared outbound IPs can hit Maven Central's rate limit.
+RUN --mount=type=cache,target=/root/.m2/repository \
+    mvn -B -ntp -s render-maven-settings.xml -DskipTests package || \
+    mvn -B -ntp -U -DskipTests package
 
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
