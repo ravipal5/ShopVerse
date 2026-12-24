@@ -141,6 +141,8 @@ $env:SHOPVERSE_OTP_DEMO = "false"
 
 Restart the backend from that terminal. In Profile → Settings, verify the existing mobile number or change it using a code sent to the new number. Once verified, mobile OTP sign-in and recovery can use direct SMS. 2Factor is an alternative to Message Central and Twilio. Twilio trial delivery is limited to verified recipients and available trial credits.
 
+To use an approved custom 2Factor OTP template, set `SHOPVERSE_2FACTOR_TEMPLATE` to its exact template name. Set `SHOPVERSE_OTP_SECRET` in the hosted service and leave `SHOPVERSE_MESSAGE_CENTRAL_AUTH_TOKEN` unset when selecting 2Factor. [2Factor custom template instructions](https://dial2verify.com/corp/support-system/tkt/knowledgebase.php?article=21)
+
 ### SMS text verification with Message Central
 
 Create a [Message Central VerifyNow account](https://console.messagecentral.com/) and obtain the authentication token from its API integration page. The [VerifyNow SMS API](https://www.messagecentral.com/en-in/product/verify-now/api) provides trial credits and supports SMS text delivery in India. Configure the token in the backend environment and restart the backend.

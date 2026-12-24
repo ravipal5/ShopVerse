@@ -46,6 +46,7 @@ public class OtpDelivery {
     private final String smsFrom;
     private final String twilioSid;
     private final String twoFactorKey;
+    private final String twoFactorTemplate;
     private final boolean emailAvailable;
     private final boolean brevoAvailable;
     private final boolean smsAvailable;
@@ -74,6 +75,7 @@ public class OtpDelivery {
             @Value("${SHOPVERSE_TWILIO_AUTH_TOKEN:}") String twilioToken,
             @Value("${SHOPVERSE_TWILIO_SMS_FROM:}") String smsFrom,
             @Value("${SHOPVERSE_2FACTOR_API_KEY:}") String twoFactorKey,
+            @Value("${SHOPVERSE_2FACTOR_TEMPLATE:}") String twoFactorTemplate,
             @Value("${SHOPVERSE_MESSAGE_CENTRAL_AUTH_TOKEN:}") String messageCentralToken,
             @Value("${SHOPVERSE_OTP_DEMO:false}") boolean demoMode,
             @Value("${server.address:}") String serverAddress,
@@ -89,6 +91,7 @@ public class OtpDelivery {
         this.smsFrom = smsFrom;
         this.twilioSid = twilioSid;
         this.twoFactorKey = twoFactorKey;
+        this.twoFactorTemplate = twoFactorTemplate.trim();
         emailAvailable = !resendKey.isBlank() && !resendFrom.isBlank();
         brevoAvailable = !brevoKey.isBlank() && !brevoFrom.isBlank();
         smsAvailable = !twilioSid.isBlank() && !twilioToken.isBlank() && !smsFrom.isBlank();
@@ -235,9 +238,12 @@ public class OtpDelivery {
                             .retrieve()
                             .toBodilessEntity();
             } else if (twoFactorAvailable) {
-                var response = twoFactor
-                        .post()
-                        .uri("/API/V1/{key}/SMS/{mobile}/{code}", twoFactorKey, message.recipient(), message.code())
+                var request = twoFactor.post();
+                var delivery = twoFactorTemplate.isEmpty()
+                        ? request.uri("/API/V1/{key}/SMS/{mobile}/{code}", twoFactorKey, message.recipient(), message.code())
+                        : request.uri("/API/V1/{key}/SMS/{mobile}/{code}/{template}",
+                                twoFactorKey, message.recipient(), message.code(), twoFactorTemplate);
+                var response = delivery
                         .retrieve()
                         .body(TwoFactorResponse.class);
                 if (response == null || !"Success".equalsIgnoreCase(response.status())) {
