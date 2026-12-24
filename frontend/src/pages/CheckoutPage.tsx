@@ -275,7 +275,7 @@ function CheckoutPage() {
         attempt.current = { payload: serialized, id: crypto.randomUUID() };
       }
 
-      const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+      const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
       const csrf = await fetch(`${baseUrl}/api/auth/csrf`, { credentials: "include" });
       if (csrf.status >= 500) reportRequestFailure("checkout", csrf.status);
       if (!csrf.ok) throw new Error("Unable to initialize checkout. Please retry.");

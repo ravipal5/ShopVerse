@@ -111,6 +111,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/products/*").hasRole("ADMIN")
                 .requestMatchers(razorpayWebhook, qrDecision).permitAll()
                 .requestMatchers(HttpMethod.GET, QrPaymentController.PATH).permitAll()
+                .requestMatchers(HttpMethod.GET, HostedStorefront.ROUTES).permitAll()
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.svg",
+                    "/icons.svg", "/shopverse-mark.png").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/recommendations/homepage-activity").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/products/*/reviews", "/api/products/*/related",
                     "/api/products/*/availability").permitAll()

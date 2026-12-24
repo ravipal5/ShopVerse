@@ -70,7 +70,7 @@ export type HomepageMetrics = {
   products: (HomepageMetric & { productId: number; name: string })[];
 };
 
-const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
 export async function getAdminData<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${baseUrl}/api/admin${path}`, {

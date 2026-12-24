@@ -1,7 +1,7 @@
 export type HomepagePlacement = "TOP_PICKS" | "ALTERNATIVES";
 export type HomepageAction = "IMPRESSION" | "CLICK" | "SAVE" | "CART";
 
-const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+const API = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 let csrfRequest: Promise<string> | undefined;
 
 function csrfToken() {
